@@ -73,6 +73,9 @@ class ProductBase(BaseModel):
     datasheet_url: str | None = None  # a PDF the supplier links from the product page
     pakistan_evidence: list[str] = []  # why the seller looks Pakistani (services/pakistan.py); empty: no sign
     shipping_time: str | None = None  # as written on the page, e.g. "Delivery: 3-5 working days" (no model call)
+    # where the seller is selling from (services/vendor.py, no model call), e.g. "China (Shenzhen)"; None: unknown
+    vendor: str | None = None
+    vendor_evidence: list[str] = []  # the clues it rests on, e.g. ["address on page", "phone +86"]
     # filled in by the filter / score steps
     requirements_met: list[str] = []
     requirements_missed: list[str] = []

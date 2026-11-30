@@ -15,7 +15,7 @@ from .checks import check_product
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from ..config import settings
 from ..services import (
-    cache, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, triage, web_search,
+    cache, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, triage, vendor, web_search,
 )
 from . import scoring
 
@@ -195,8 +195,10 @@ def _extract_pages(device_key: str, pages: list[dict], label: str = "page",
             # contacts and datasheet come from the page's links, so cached extractions get them too
             product = contacts.enrich(product, page.get("links"))
             # read from today's download in Python, so cached readings get it too, without a model call
+            pk = pakistan.page_evidence(page, product.get("currency"))
+            where, why = vendor.page_location(page, pk)
             product = {**product, "shipping_time": (page.get("links") or {}).get("shipping"),
-                       "pakistan_evidence": pakistan.page_evidence(page, product.get("currency"))}
+                       "pakistan_evidence": pk, "vendor": where, "vendor_evidence": why}
         out.append((page, kind, product))
     return out, counts, last_error, limited
 

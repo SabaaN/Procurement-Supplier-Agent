@@ -123,6 +123,16 @@ page in Python (`app/services/shipping.py`): no model call, no tokens. A product
 preferred over a store-wide delivery promise; return, refund and warranty periods are ignored. It is empty
 when the page states none, or when the site only works it out in the browser (e.g. from your location).
 
+### Vendor
+
+The **Vendor** column says where the seller is selling from, e.g. "China (Shenzhen)", with the clues
+underneath ("address on page, phone +86"). It is read from the page in Python (`app/services/vendor.py`),
+never by the model, so it costs no tokens. The clues, strongest first: the seller's address in the
+page's structured data, a single-country marketplace (Made-in-China.com, IndiaMART...), an address on
+the page (footers included), an international phone number, a country website (.pk, .cn, .co.uk) and
+"ships from". "Made in" and "place of origin" describe the product, not the seller, so they don't count.
+A page with no clues shows "Unknown" rather than a guess.
+
 ### Search Pakistan market only
 
 Ticking **Search Pakistan market only** sends `"pakistan_only": true`. Then:

@@ -130,6 +130,7 @@ export default function ResultsTable({ search, results, onToggleShortlist }) {
                   <th>Product link</th>
                   <th>Datasheet</th>
                   {showShipping && <th>Shipping time</th>}
+                  <th>Vendor</th>
                   <th>Key specs</th>
                 </tr>
               </thead>

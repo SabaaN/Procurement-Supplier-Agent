@@ -131,6 +131,19 @@
   font-size: var(--text-sm);
 }
 
+/* where the seller is, with the clues it rests on underneath */
+.cell--vendor {
+  min-width: 9rem;
+  font-size: var(--text-sm);
+}
+
+.cell--vendor .cell-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-xs, 0.75rem);
+}
+
 .cell--contact,
 .cell--link {
   overflow-wrap: anywhere;

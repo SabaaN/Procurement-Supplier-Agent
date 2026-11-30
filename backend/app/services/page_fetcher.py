@@ -14,7 +14,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from ..config import settings
-from . import contacts, prices, shipping
+from . import contacts, prices, shipping, vendor
 
 log = logging.getLogger(__name__)
 
@@ -169,6 +169,7 @@ def fetch_page(url: str, client: httpx.Client | None = None) -> FetchResult:
             links = contacts.page_links(html, str(resp.url))  # after redirects, so relative links resolve
             links["prices"] = prices.page_prices(html)  # price boxes the cleaner drops, and embedded offers
             links["shipping"] = shipping.find(html)  # delivery / lead time as written, no model call
+            links["vendor"] = vendor.find(html)  # where the seller is: addresses live in footers the text drops
         except Exception as e:  # contact details are a bonus: never lose the page over them
             log.warning("Could not read links on %s: %s", url, e)
             links = {}

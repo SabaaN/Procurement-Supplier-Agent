@@ -152,8 +152,8 @@ def test_results_and_csv_have_the_vendor(monkeypatch):
     assert found and found[0]["vendor"] == "China (Shenzhen)" and found[0]["vendor_evidence"] == ["address on page", "phone +86"]
 
     rows = list(csv.reader(io.StringIO(client.get(f"/api/searches/{sid}/export.csv").text.lstrip("﻿"))))
-    col, why = rows[0].index("Vendor"), rows[0].index("Vendor evidence")
-    assert "China (Shenzhen)" in [r[col] for r in rows[1:]] and "address on page; phone +86" in [r[why] for r in rows[1:]]
+    col = rows[0].index("Vendor")
+    assert "China (Shenzhen)" in [r[col] for r in rows[1:]] and "Vendor evidence" not in rows[0]  # just the place
     assert "" in [r[col] for r in rows[1:]]  # unknown stays blank
 
 

@@ -150,14 +150,7 @@ export default function ResultRow({ product: p, searchId, showShipping, deviceKe
       )}
 
       <td className="cell cell--vendor" data-label="Vendor">
-        {p.vendor ? (
-          <>
-            {p.vendor}
-            {p.vendor_evidence?.length > 0 && <span className="cell-note">{p.vendor_evidence.join(', ')}</span>}
-          </>
-        ) : (
-          <span className="muted">Unknown</span>
-        )}
+        {p.vendor ? p.vendor : <span className="muted">Unknown</span>}
       </td>
 
       <td className="cell cell--specs" data-label="Key specs">

@@ -17,6 +17,12 @@
   font-weight: 400;
 }
 
+.results__time {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -131,17 +137,10 @@
   font-size: var(--text-sm);
 }
 
-/* where the seller is, with the clues it rests on underneath */
+/* where the seller is, e.g. "Pakistan (Lahore)" */
 .cell--vendor {
   min-width: 9rem;
   font-size: var(--text-sm);
-}
-
-.cell--vendor .cell-note {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: var(--text-xs, 0.75rem);
 }
 
 .cell--contact,

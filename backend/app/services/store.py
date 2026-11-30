@@ -70,10 +70,19 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _duration(created_at: str | None, finished_at: str | None) -> float | None:
+    """Seconds from starting a search to its results; None while it is still running."""
+    try:
+        return round((datetime.fromisoformat(finished_at) - datetime.fromisoformat(created_at)).total_seconds(), 1)
+    except (TypeError, ValueError):
+        return None
+
+
 def _search_dict(row) -> dict:
     return {
         "id": row[0], "device_type": row[1], "criteria": json.loads(row[2]), "status": row[3],
         "error": row[4], "created_at": row[5], "finished_at": row[6], "product_count": row[7],
+        "duration_seconds": _duration(row[5], row[6]),
     }
 
 

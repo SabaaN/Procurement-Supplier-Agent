@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { formatDuration } from '../duration'
 import { useSearchHistory } from '../hooks/useSearchHistory'
 import './HistoryPanel.css'
 
@@ -63,6 +64,7 @@ export default function HistoryPanel({ open, onClose, onPick, currentId }) {
                     {when(s.created_at)}
                     {budget != null && ` · budget up to ${budget} ${s.criteria?.currency ?? ''}`}
                     {s.product_count != null && ` · ${s.product_count} results`}
+                    {formatDuration(s.duration_seconds) && ` · took ${formatDuration(s.duration_seconds)}`}
                   </span>
                 </button>
               </li>

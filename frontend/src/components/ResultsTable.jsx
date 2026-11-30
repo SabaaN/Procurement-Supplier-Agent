@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { formatDuration } from '../duration'
 import { FILTERS, SORT_OPTIONS, filterProducts, sortProducts } from '../results'
 import ResultRow from './ResultRow'
 import ShortlistBar from './ShortlistBar'
@@ -15,6 +16,7 @@ const DEFAULT_DIR = { score: 'desc' } // best first; everything else starts asce
 
 export default function ResultsTable({ search, results, onToggleShortlist }) {
   const { products, loading, error } = results
+  const took = formatDuration(results.duration)
   const [sort, setSort] = useState({ key: 'rank', dir: 'asc' })
   const [active, setActive] = useState(() => new Set())
 
@@ -56,6 +58,7 @@ export default function ResultsTable({ search, results, onToggleShortlist }) {
               The agent couldn't read any matching product pages. Try marking specs as Flexible, or setting a
               flexible budget.
             </p>
+            {took && <p className="results__time">Time taken for results: {took}</p>}
           </div>
         )
       ) : (
@@ -67,9 +70,12 @@ export default function ResultsTable({ search, results, onToggleShortlist }) {
             </div>
           )}
           <div className="results__toolbar">
-            <h2 className="results__title">
-              {shown.length === products.length ? `${products.length} products` : `${shown.length} of ${products.length} products`}
-            </h2>
+            <div>
+              <h2 className="results__title">
+                {shown.length === products.length ? `${products.length} products` : `${shown.length} of ${products.length} products`}
+              </h2>
+              {took && <p className="results__time">Time taken for results: {took}</p>}
+            </div>
 
             <div className="filters" role="group" aria-label="Filters">
               {FILTERS.map((f) => (

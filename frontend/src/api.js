@@ -32,15 +32,7 @@ export const createSearch = (deviceType, criteria) =>
 
 export const getResults = (id) => request(`/api/searches/${id}/results`)
 
-export const setShortlisted = (id, productId, shortlisted) =>
-  request(`/api/searches/${id}/shortlist`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ product_id: productId, shortlisted }),
-  })
-
-export const exportUrl = (id, shortlistOnly = false) =>
-  `/api/searches/${id}/export.csv${shortlistOnly ? '?shortlist_only=true' : ''}`
+export const exportUrl = (id) => `/api/searches/${id}/export.csv`
 
 export const datasheetUrl = (id, productId) => `/api/searches/${id}/products/${productId}/datasheet`
 

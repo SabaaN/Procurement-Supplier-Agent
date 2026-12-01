@@ -100,34 +100,49 @@ export default function SearchForm({ onStarted }) {
   return (
     <form className="card form" onSubmit={handleSubmit} noValidate>
       <div className="form__device">
-        <label htmlFor="device">Device type</label>
-        <select id="device" value={device} onChange={(e) => setDevice(e.target.value)}>
+        <span className="form__label" id="device-label">
+          What are you looking for?
+        </span>
+        <div className="devices" role="radiogroup" aria-labelledby="device-label">
           {devices.map((d) => (
-            <option key={d.key} value={d.key} disabled={!d.enabled}>
+            <label
+              key={d.key}
+              className={`device${device === d.key ? ' device--on' : ''}${d.enabled ? '' : ' device--off'}`}
+              title={d.enabled ? undefined : 'Coming soon'}
+            >
+              <input
+                type="radio"
+                name="device"
+                value={d.key}
+                checked={device === d.key}
+                disabled={!d.enabled}
+                onChange={() => setDevice(d.key)}
+              />
               {d.label}
-              {d.enabled ? '' : ' (coming soon)'}
-            </option>
+            </label>
           ))}
-        </select>
-        <label className="chip form__market">
-          <input type="checkbox" checked={pakistanOnly} onChange={(e) => setPakistanOnly(e.target.checked)} />
-          Search Pakistan market only
-        </label>
-        {pakistanOnly && (
-          <p className="field__help">
-            Only sellers that show they are in Pakistan: a{'\u00a0'}.pk website, a Pakistani phone number, a price in PKR
-            or an address in a Pakistani city.
+        </div>
+
+        <div className="form__options">
+          <label className="switch">
+            <input type="checkbox" checked={pakistanOnly} onChange={(e) => setPakistanOnly(e.target.checked)} />
+            <span className="switch__track" aria-hidden="true" />
+            Search Pakistan market only
+          </label>
+          <label className="switch">
+            <input type="checkbox" checked={freshSearch} onChange={(e) => setFreshSearch(e.target.checked)} />
+            <span className="switch__track" aria-hidden="true" />
+            Search the web again
+          </label>
+        </div>
+        {(pakistanOnly || freshSearch) && (
+          <p className="field__help form__optionhelp">
+            {pakistanOnly &&
+              'Only sellers that show they are in Pakistan: a .pk website, a Pakistani phone number, a price in PKR or an address in a Pakistani city. '}
+            {freshSearch &&
+              'Skips the products found in recent searches and reads the web from scratch: slower, and uses tokens.'}
           </p>
         )}
-        <label className="chip form__market">
-          <input type="checkbox" checked={freshSearch} onChange={(e) => setFreshSearch(e.target.checked)} />
-          Search the web again
-        </label>
-        <p className="field__help">
-          {freshSearch
-            ? 'Skips the products found in recent searches and reads the web from scratch. Slower, and uses tokens.'
-            : 'Products found in the last 7 days are checked first. If enough match, results come back at once.'}
-        </p>
       </div>
 
       {!form && !message && <p className="muted">Loading form…</p>}
@@ -136,6 +151,7 @@ export default function SearchForm({ onStarted }) {
         <>
           <section className="form__section">
             <h2>Specifications</h2>
+            <p className="form__lede">Fill in only what matters. Anything left blank is ignored.</p>
             <div className="form__grid">
               {specFields.map((f) => (
                 <FieldRow key={f.name} {...rowProps(f)} />
@@ -170,7 +186,9 @@ export default function SearchForm({ onStarted }) {
                 Flexible budget: also show products up to 15% over the maximum (flagged)
               </label>
             )}
-            <p className="field__help">Cheaper than the minimum is always fine; very cheap offers are flagged.</p>
+            <p className="field__help form__budgethelp">
+              Cheaper than the minimum is always fine; very cheap offers are flagged.
+            </p>
           </section>
 
           <section className="form__section">
@@ -192,6 +210,11 @@ export default function SearchForm({ onStarted }) {
       )}
 
       <div className="form__actions">
+        <p className="muted">
+          {freshSearch
+            ? 'A fresh web search usually takes 1 to 3 minutes.'
+            : 'Products found in the last 7 days are checked first, so repeat searches are often instant.'}
+        </p>
         <button className="btn btn--primary" type="submit" disabled={!form || submitting}>
           {submitting ? 'Starting…' : 'Find products'}
         </button>

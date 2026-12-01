@@ -87,8 +87,8 @@ your supply voltage (kept when it falls inside the encoder's range), max speed a
 
 To add another device, write a module like `app/devices/encoder.py` (criteria, spec, extraction model,
 normalisation, checks, form fields) and register it in `app/devices/__init__.py`. Its checks use the
-comparisons in `app/devices/compare.py`; the search, filter, ranking, form and CSV pick it up automatically.
-Add its key specs to `frontend/src/devices.js` for the results table.
+comparisons in `app/devices/compare.py`; the search, filter, ranking, form, results and CSV pick it up
+automatically. No frontend change is needed.
 
 ### Speed
 

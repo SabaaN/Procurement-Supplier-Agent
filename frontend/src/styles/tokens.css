@@ -1,5 +1,4 @@
-/* One dark theme: an oxblood-tinted dark, burgundy for actions, rose where text must read on dark,
-   brass only for starred items. */
+/* One dark theme: midnight navy, brass for actions and selections, warm white text. */
 :root {
   color-scheme: dark; /* native selects, number spinners and scrollbars follow */
 
@@ -23,31 +22,43 @@
   --space-6: 2rem;
   --space-7: 3rem;
 
-  --radius: 8px; /* panels */
-  --radius-sm: 4px; /* inputs, buttons */
+  --card-pad: var(--space-6); /* inside panels (smaller on phones) */
 
-  --bg: #1c1316;
-  --surface: #241a1d;
-  --surface-2: #2d2125; /* inputs and inset areas */
-  --border: #3d2d31;
-  --border-strong: #574046;
-  --text: #eee4e1;
-  --muted: #a8958f;
+  --radius: 12px; /* panels */
+  --radius-sm: 6px; /* inputs, buttons */
 
-  --wine: #8e2a3e; /* primary buttons */
-  --wine-hover: #a3344b;
-  --accent: #9e3349; /* fills and selected borders */
-  --accent-contrast: #f7ecea;
-  --accent-soft: #46222d; /* selected backgrounds */
-  --link: #de97a6; /* text links and focus: burgundy is too dark to read on this ground */
-  --brass: #c7a56a;
+  --bg: #0f1420; /* deeper than the panels, so they sit forward */
+  --surface: #161d2c;
+  --surface-2: #1c2536; /* inputs and inset areas */
+  --surface-3: #243049; /* hover on inset areas */
+  --border: #263046;
+  --border-strong: #37445f;
+  --text: #e8e6df;
+  --muted: #98a0b0;
 
-  --ok: #9cc5a1;
-  --ok-soft: #1f2e24;
-  --warn: #d9ae6c;
-  --warn-soft: #33281a;
-  --danger: #e8949a;
-  --danger-soft: #3a1c21;
+  --wine: #c9a24d; /* primary buttons (brass) */
+  --wine-hover: #d8b462;
+  --accent: #c9a24d; /* fills and selected borders */
+  --accent-contrast: #121826; /* text on brass: navy, not white, so it reads */
+  --accent-soft: #2a2a24; /* selected backgrounds: a dark brass wash */
+  --link: #e3c27a; /* text links and focus */
+  --ring: 0 0 0 3px rgb(201 162 77 / 0.3); /* focus around inputs */
+  --brass: #e3c27a; /* small highlights, e.g. the "close match" note */
 
-  --shadow: none;
+  --ok: #8fc9a8;
+  --ok-soft: #17281f;
+  --warn: #e7a86a;
+  --warn-soft: #33261a;
+  --danger: #ef9a9a;
+  --danger-soft: #3a1d24;
+
+  /* panels lift a little off the page: a faint top light and a soft drop */
+  --shadow: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 40px -20px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 12px 40px -8px rgb(0 0 0 / 0.65);
+}
+
+@media (max-width: 768px) {
+  :root {
+    --card-pad: var(--space-4);
+  }
 }

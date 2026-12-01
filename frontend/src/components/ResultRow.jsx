@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { downloadDatasheet } from '../api'
-import { keySpecs } from '../devices'
 import { companyName, daysAgo, hostname, mailtoUrl, money, safeUrl, scoreTone, shortDate, telUrl } from '../format'
 
 /** "12% lower than on 3 Nov", with the last few prices on hover. */
@@ -59,28 +58,16 @@ function Meter({ value, tone }) {
   )
 }
 
-export default function ResultRow({ product: p, searchId, showShipping, deviceKey, currency, quantity, onToggle }) {
+export default function ResultRow({ product: p, searchId, showShipping, currency, quantity }) {
   const link = safeUrl(p.product_link || p.source_url)
   const mailto = mailtoUrl(p.email)
   const tel = telUrl(p.contact_no)
-  const specs = keySpecs(deviceKey, p)
   const tone = scoreTone(p.match_score ?? 0)
   const closeNotes = p.close_notes ?? []
   const misses = p.misses ?? []
 
   return (
-    <tr className={`row${p.shortlisted ? ' row--starred' : ''}`}>
-      <td className="cell cell--star" data-label="">
-        <button
-          type="button"
-          className={`star${p.shortlisted ? ' star--on' : ''}`}
-          aria-pressed={p.shortlisted}
-          aria-label={`${p.shortlisted ? 'Remove from' : 'Add to'} shortlist: ${p.title}`}
-          onClick={() => onToggle(p)}
-        >
-          {p.shortlisted ? '★' : '☆'}
-        </button>
-      </td>
+    <tr className="row">
 
       <td className="cell cell--rank" data-label="Rank">
         {p.rank}
@@ -172,10 +159,6 @@ export default function ResultRow({ product: p, searchId, showShipping, deviceKe
 
       <td className="cell cell--vendor" data-label="Vendor">
         {p.vendor ? p.vendor : <span className="muted">Unknown</span>}
-      </td>
-
-      <td className="cell cell--specs" data-label="Key specs">
-        {specs.length ? specs.join(' · ') : <span className="muted">—</span>}
       </td>
     </tr>
   )

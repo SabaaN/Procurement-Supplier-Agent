@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { formatDuration } from '../duration'
-import { FILTERS, SORT_OPTIONS, filterProducts, sortProducts } from '../results'
+import { exportUrl } from '../api'
+import { SORT_OPTIONS, sortProducts } from '../results'
 import ResultRow from './ResultRow'
-import ShortlistBar from './ShortlistBar'
 import './ResultsTable.css'
 
 const HEADERS = [
@@ -14,14 +14,12 @@ const HEADERS = [
 ]
 const DEFAULT_DIR = { score: 'desc' } // best first; everything else starts ascending
 
-export default function ResultsTable({ search, results, onToggleShortlist }) {
+export default function ResultsTable({ search, results }) {
   const { products, loading, error } = results
   const took = formatDuration(results.duration)
   const [sort, setSort] = useState({ key: 'rank', dir: 'asc' })
-  const [active, setActive] = useState(() => new Set())
 
-  const shown = useMemo(() => sortProducts(filterProducts(products, active), sort), [products, active, sort])
-  const starred = products.filter((p) => p.shortlisted).length
+  const shown = useMemo(() => sortProducts(products, sort), [products, sort])
   const currency = search.criteria.currency
   const quantity = search.criteria.quantity ?? 1
   const converted = products.some((p) => p.fx_rate)
@@ -30,12 +28,6 @@ export default function ResultsTable({ search, results, onToggleShortlist }) {
     setSort((s) =>
       s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: DEFAULT_DIR[key] ?? 'asc' },
     )
-  const toggleFilter = (key) =>
-    setActive((prev) => {
-      const next = new Set(prev)
-      next.has(key) ? next.delete(key) : next.add(key)
-      return next
-    })
   const ariaSort = (key) => (sort.key !== key ? 'none' : sort.dir === 'asc' ? 'ascending' : 'descending')
 
   if (loading) return <section className="card muted">Loading results…</section>
@@ -72,23 +64,9 @@ export default function ResultsTable({ search, results, onToggleShortlist }) {
           <div className="results__toolbar">
             <div>
               <h2 className="results__title">
-                {shown.length === products.length ? `${products.length} products` : `${shown.length} of ${products.length} products`}
+                {products.length} {products.length === 1 ? 'product' : 'products'}
               </h2>
               {took && <p className="results__time">Time taken for results: {took}</p>}
-            </div>
-
-            <div className="filters" role="group" aria-label="Filters">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  className="filter"
-                  aria-pressed={active.has(f.key)}
-                  onClick={() => toggleFilter(f.key)}
-                >
-                  {f.label}
-                </button>
-              ))}
             </div>
 
             {/* phones have no clickable headers, so they sort from here */}
@@ -107,6 +85,10 @@ export default function ResultsTable({ search, results, onToggleShortlist }) {
                 ])}
               </select>
             </label>
+
+            <a className="btn results__export" href={exportUrl(search.id)} download>
+              Export CSV
+            </a>
           </div>
 
           {/* shown only when at least one result states a shipping time (read from the page, no model call) */}
@@ -114,7 +96,6 @@ export default function ResultsTable({ search, results, onToggleShortlist }) {
             <table className="table">
               <thead>
                 <tr>
-                  <th aria-label="Shortlist" />
                   {HEADERS.slice(0, 2).map((h) => (
                     <th key={h.key} aria-sort={ariaSort(h.key)}>
                       <button type="button" className="th-btn" onClick={() => toggleSort(h.key)}>
@@ -137,7 +118,6 @@ export default function ResultsTable({ search, results, onToggleShortlist }) {
                   <th>Datasheet</th>
                   {showShipping && <th>Shipping time</th>}
                   <th>Vendor</th>
-                  <th>Key specs</th>
                 </tr>
               </thead>
               <tbody>
@@ -147,24 +127,19 @@ export default function ResultsTable({ search, results, onToggleShortlist }) {
                     product={p}
                     searchId={search.id}
                     showShipping={showShipping}
-                    deviceKey={search.device}
                     currency={currency}
                     quantity={quantity}
-                    onToggle={onToggleShortlist}
                   />
                 ))}
               </tbody>
             </table>
-            {shown.length === 0 && <p className="muted results__empty">No products match these filters.</p>}
           </div>
 
-          <ShortlistBar searchId={search.id} count={starred} />
-
-          {converted && (
+          {/* {converted && (
             <p className="muted results__credit">
               Exchange rates by <a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a>.
             </p>
-          )}
+          )} */}
         </>
       )}
     </section>

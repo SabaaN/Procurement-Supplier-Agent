@@ -78,10 +78,10 @@ export default function App() {
           <p>Find, compare and rank industrial devices against your requirements.</p>
         </div>
         <div className="page__actions">
-          <button type="button" className="btn" onClick={() => setSuppliersOpen(true)}>
+          <button type="button" className="btn btn--quiet" onClick={() => setSuppliersOpen(true)}>
             Suppliers
           </button>
-          <button type="button" className="btn" onClick={() => setHistoryOpen(true)}>
+          <button type="button" className="btn btn--quiet" onClick={() => setHistoryOpen(true)}>
             Past searches
           </button>
         </div>
@@ -103,7 +103,7 @@ export default function App() {
         {search && <ProgressStrip stream={stream} />}
 
         {search && finished && (
-          <ResultsTable search={search} results={results} onToggleShortlist={results.toggleShortlist} />
+          <ResultsTable search={search} results={results} />
         )}
       </main>
 

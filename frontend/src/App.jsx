@@ -5,6 +5,7 @@ import ProgressStrip from './components/ProgressStrip'
 import ResultsTable from './components/ResultsTable'
 import SearchForm from './components/SearchForm'
 import SearchSummary from './components/SearchSummary'
+import SuppliersPanel from './components/SuppliersPanel'
 import { useHashRoute } from './hooks/useHashRoute'
 import { useResults } from './hooks/useResults'
 import { useSearchStream } from './hooks/useSearchStream'
@@ -14,6 +15,7 @@ export default function App() {
   const [urlId, go] = useHashRoute()
   const [search, setSearch] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [suppliersOpen, setSuppliersOpen] = useState(false)
   const [loadError, setLoadError] = useState(null)
 
   const stream = useSearchStream(search ? search.id : null)
@@ -75,9 +77,14 @@ export default function App() {
           <h1>Procurement &amp; Supplier Agent</h1>
           <p>Find, compare and rank industrial devices against your requirements.</p>
         </div>
-        <button type="button" className="btn" onClick={() => setHistoryOpen(true)}>
-          Past searches
-        </button>
+        <div className="page__actions">
+          <button type="button" className="btn" onClick={() => setSuppliersOpen(true)}>
+            Suppliers
+          </button>
+          <button type="button" className="btn" onClick={() => setHistoryOpen(true)}>
+            Past searches
+          </button>
+        </div>
       </header>
 
       <main className="page__main">
@@ -106,6 +113,7 @@ export default function App() {
         onPick={openFromHistory}
         currentId={search ? search.id : null}
       />
+      <SuppliersPanel open={suppliersOpen} onClose={() => setSuppliersOpen(false)} />
     </div>
   )
 }

@@ -137,6 +137,21 @@
   font-size: var(--text-sm);
 }
 
+/* the price moved since this product was last seen: down is good news for a buyer */
+.price__change {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.price__change--down {
+  color: var(--ok);
+}
+
+.price__change--up {
+  color: var(--warn);
+}
+
 /* where the seller is, e.g. "Pakistan (Lahore)" */
 .cell--vendor {
   min-width: 9rem;

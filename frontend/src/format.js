@@ -35,3 +35,17 @@ export const telUrl = (phone) => {
   const digits = typeof phone === 'string' ? phone.replace(/[^\d+]/g, '') : ''
   return /^\+?\d{8,15}$/.test(digits) ? `tel:${digits}` : null
 }
+
+/** '2026-11-03T…' -> '3 Nov' */
+export function shortDate(value) {
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+}
+
+/** How long ago: 'today', 'yesterday', '3 days ago' */
+export function daysAgo(value) {
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000)
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`
+}

@@ -123,6 +123,23 @@ page in Python (`app/services/shipping.py`): no model call, no tokens. A product
 preferred over a store-wide delivery promise; return, refund and warranty periods are ignored. It is empty
 when the page states none, or when the site only works it out in the browser (e.g. from your location).
 
+### Product memory: saved products, suppliers and price history
+
+Every product the agent reads is saved (`app/services/catalog.py`), with its price each time it is seen.
+None of this uses the model.
+
+- **Saved products first.** A new search first checks the products read in the last
+  `CATALOG_MAX_AGE_DAYS` days (default 7). They go through the same filter and scoring as fresh ones. When at
+  least 5 match, the search finishes at once: no web search and no Groq tokens. Otherwise the web is searched
+  as usual and the saved matches are added in. Results from memory say "Saved result, checked 3 days ago".
+  Tick **Search the web again** on the form to skip them, or set `CATALOG_FIRST=0` to turn this off.
+- **Suppliers.** The Suppliers button lists every seller found, one per website: name, country, contacts,
+  what they sell, how many products were found and how often they made it into results. Filter by name,
+  device or country, and export to CSV (`/api/suppliers`, `/api/suppliers.csv`).
+- **Price history.** When a product's price differs from the last time it was seen, the result says so,
+  e.g. "12% lower than on 3 Nov"; hover for the last few prices. The CSV has a Price change column, and
+  `/api/price-history?url=...` returns every price seen for a page.
+
 ### Vendor
 
 The **Vendor** column says where the seller is selling from, e.g. "Pakistan (Lahore)" or "China (Shenzhen)".

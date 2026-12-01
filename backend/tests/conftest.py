@@ -1,7 +1,7 @@
 """Shared fixtures. Every test runs with Groq, Tavily, page fetching and extraction faked, and a temp cache DB."""
 import pytest
 from app.devices import get_device
-from app.services import cache, extractor, fx, llm, page_fetcher, query_planner, web_search
+from app.services import cache, catalog, extractor, fx, llm, page_fetcher, query_planner, web_search
 
 # What a fake product page says: a device name and a price, so the pre-model page check reads it.
 PRODUCT_TEXT = "Stub product page for a camera / encoder / photoelectric sensor. Price Rs 9,000. " * 5
@@ -11,6 +11,9 @@ def fake_services(monkeypatch, tmp_path):
     llm.reset_limits()  # no model starts a test marked as out for the day
     # no per-minute pacing: fake calls cost nothing, and a test must never sleep (test_pacing turns it on)
     monkeypatch.setattr(llm.PACER, "limit", 0)
+    # each test's searches stand alone: none is answered from products an earlier search saved
+    # (test_catalog turns this on)
+    monkeypatch.setattr(catalog, "ENABLED", False)
     def fake_plan(device_key, criteria, attempt, previous=()):
         # 1 query on the first attempt, 2 on later ones (broader)
         n = 1 if attempt == 1 else 2

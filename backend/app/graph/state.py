@@ -13,6 +13,7 @@ class SearchState(TypedDict, total=False):
     hits: list[dict]  # {url, title, snippet, score, query} for each URL
     pages: list[dict]  # {url, title, ok, text, error} for every page tried (grows across attempts)
     products: list[dict]  # extracted, device spec model dumped to dict
+    recalled: list[dict]  # products read by earlier searches (services/catalog.py), merged into each attempt
     candidates: list[dict]  # products that survived the filter
     dropped: list[dict]  # products removed by the filter, with reasons
     ranked: list[dict]  # final, sorted by match_score

@@ -28,6 +28,8 @@ button {
 }
 
 input[type='number'],
+input[type='text'],
+input[type='search'],
 select,
 textarea {
   width: 100%;
@@ -39,6 +41,8 @@ textarea {
 }
 
 input[type='number']:hover,
+input[type='text']:hover,
+input[type='search']:hover,
 select:hover,
 textarea:hover {
   border-color: var(--border-strong);

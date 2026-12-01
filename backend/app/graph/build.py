@@ -1,6 +1,9 @@
 """Wires the nodes into LangGraph graphs.
 
 parse_requirements -> route_device -> <device>_agent (subgraph) -> finalize
+
+<device>_agent: recall_saved -> (filter the saved products; enough? -> score) -> plan_queries -> search
+-> fetch_clean -> extract -> convert_prices -> filter -> (too few? plan again) -> score
 """
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
@@ -11,6 +14,7 @@ from .state import SearchState
 
 def build_device_subgraph(device_key: str):
     g = StateGraph(SearchState)
+    g.add_node("recall_saved", nodes.recall_saved)
     g.add_node("plan_queries", nodes.plan_queries)
     g.add_node("search", nodes.search)
     g.add_node("fetch_clean", nodes.fetch_clean)
@@ -19,7 +23,9 @@ def build_device_subgraph(device_key: str):
     g.add_node("filter", nodes.filter_products)
     g.add_node("score", nodes.score)
 
-    g.add_edge(START, "plan_queries")
+    g.add_edge(START, "recall_saved")  # products earlier searches found: maybe enough already
+    g.add_conditional_edges("recall_saved", nodes.route_after_recall,
+                            {"convert_prices": "convert_prices", "plan_queries": "plan_queries"})
     g.add_edge("plan_queries", "search")
     g.add_edge("search", "fetch_clean")
     g.add_edge("fetch_clean", "extract")

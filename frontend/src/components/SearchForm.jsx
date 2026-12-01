@@ -14,6 +14,7 @@ export default function SearchForm({ onStarted }) {
   const [levels, setLevels] = useState({})
   const [flexibleBudget, setFlexibleBudget] = useState(false)
   const [pakistanOnly, setPakistanOnly] = useState(false)
+  const [freshSearch, setFreshSearch] = useState(false)
   const [currency, setCurrency] = useState('PKR')
   const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState({})
@@ -68,6 +69,7 @@ export default function SearchForm({ onStarted }) {
         notes,
         flexibleBudget,
         pakistanOnly,
+        freshSearch,
       })
       const { id } = await createSearch(device, criteria)
             onStarted({ id, device, deviceLabel: form.label, fields: form.fields, criteria })
@@ -117,6 +119,15 @@ export default function SearchForm({ onStarted }) {
             or an address in a Pakistani city.
           </p>
         )}
+        <label className="chip form__market">
+          <input type="checkbox" checked={freshSearch} onChange={(e) => setFreshSearch(e.target.checked)} />
+          Search the web again
+        </label>
+        <p className="field__help">
+          {freshSearch
+            ? 'Skips the products found in recent searches and reads the web from scratch. Slower, and uses tokens.'
+            : 'Products found in the last 7 days are checked first. If enough match, results come back at once.'}
+        </p>
       </div>
 
       {!form && !message && <p className="muted">Loading form…</p>}

@@ -1,7 +1,22 @@
 import { useState } from 'react'
 import { downloadDatasheet } from '../api'
 import { keySpecs } from '../devices'
-import { companyName, hostname, mailtoUrl, money, safeUrl, scoreTone, telUrl } from '../format'
+import { companyName, daysAgo, hostname, mailtoUrl, money, safeUrl, scoreTone, shortDate, telUrl } from '../format'
+
+/** "12% lower than on 3 Nov", with the last few prices on hover. */
+function PriceChange({ product }) {
+  const change = product.price_change
+  if (!change) return null
+  const down = change.pct < 0
+  const history = (product.price_history || [])
+    .map((pt) => `${shortDate(pt.seen_at)}: ${money(pt.price, pt.currency)}`)
+    .join('\n')
+  return (
+    <div className={`price__change price__change--${down ? 'down' : 'up'}`} title={history || undefined}>
+      {down ? '↓' : '↑'} {Math.abs(change.pct)}% {down ? 'lower' : 'higher'} than on {shortDate(change.since)}
+    </div>
+  )
+}
 
 /** Downloads the PDF through the backend; if that fails, says why and offers the original link. */
 function DatasheetCell({ searchId, product }) {
@@ -114,6 +129,12 @@ export default function ResultRow({ product: p, searchId, showShipping, deviceKe
           </>
         ) : (
           <span className="muted">No price found</span>
+        )}
+        <PriceChange product={p} />
+        {p.from_catalog && p.checked_at && (
+          <div className="muted price__note" title="Found by an earlier search. Tick 'Search the web again' to re-check.">
+            Saved result, checked {daysAgo(p.checked_at)}
+          </div>
         )}
       </td>
 

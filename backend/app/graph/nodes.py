@@ -3,6 +3,7 @@
 STUB nodes (plan_queries, search, fetch_clean, extract, score) return fake data so the whole
 graph can run end to end. We replace them one at a time in later steps.
 """
+import logging
 from collections import Counter
 
 from pydantic import ValidationError
@@ -15,9 +16,11 @@ from .checks import check_product
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from ..config import settings
 from ..services import (
-    cache, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, triage, vendor, web_search,
+    cache, catalog, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, triage, vendor, web_search,
 )
 from . import scoring
+
+log = logging.getLogger(__name__)
 
 MIN_RESULTS = 5  # fewer survivors than this -> plan broader queries
 MAX_ATTEMPTS = 3  # never loop more than this many times
@@ -59,11 +62,37 @@ def finalize(state: SearchState) -> dict:
                 -(p.get("match_score") or 0), cost if cost is not None else float("inf"))
 
     ranked = sorted(state.get("candidates", []), key=sort_key)
+    if ranked and state.get("device_type"):
+        try:  # price history and supplier counts: helpful, never worth failing a search over
+            ranked = catalog.with_price_changes(ranked)
+            catalog.mark_shown(state["device_type"], ranked)
+        except Exception as e:
+            log.warning("Product memory: could not update (%s)", e)
     emit("rank", "done", f"{len(ranked)} products ranked", done=len(ranked), total=len(ranked))
     return {"ranked": ranked}
 
 
 # ---------- device subgraph (shared by every device) ----------
+
+def recall_saved(state: SearchState) -> dict:
+    """Products earlier searches already read (services/catalog.py). They are filtered and scored
+    like fresh ones; when enough match, the search ends here, with no web search and no tokens."""
+    c = state.get("criteria") or {}
+    if not catalog.enabled() or c.get("fresh_search"):
+        return {"recalled": [], "products": []}
+    try:
+        saved = catalog.recall(state["device_type"])
+    except Exception as e:
+        log.warning("Product memory: could not read (%s)", e)
+        saved = []
+    if saved:
+        emit("search", "running", f"Checking {len(saved)} products found in recent searches")
+    return {"recalled": saved, "products": saved}
+
+
+def route_after_recall(state: SearchState) -> str:
+    return "convert_prices" if state.get("recalled") else "plan_queries"
+
 
 def plan_queries(state: SearchState) -> dict:
     """Groq writes the queries (template fallback if it fails). Later attempts go broader."""
@@ -249,6 +278,12 @@ def extract(state: SearchState) -> dict:
         counts.update(more_counts)
 
     products = [product for _, kind, product in results if product is not None]
+    if products and state.get("search_id"):
+        try:
+            catalog.record(device_key, products, state["search_id"])
+        except Exception as e:
+            log.warning("Product memory: could not save (%s)", e)
+    products = catalog.merge(products, state.get("recalled") or [])
     if limited and not products:
         emit("extract", "failed", f"{limited}. No products could be read.")
         return {"products": [], "pages": pages, "urls": urls, "error": limited}
@@ -367,6 +402,9 @@ def route_after_filter(state: SearchState) -> str:
     """Too few survivors -> plan broader queries, unless we've already tried enough."""
     if (state.get("error") or state.get("llm_limited") or len(state["candidates"]) >= MIN_RESULTS
             or state["attempts"] >= MAX_ATTEMPTS):
+        if not state["attempts"] and state.get("candidates"):  # attempt 0: saved products were enough
+            emit("search", "done", f"{len(state['candidates'])} matches among products found in recent searches;"
+                 " no web search needed")
         return "score"  # also stop when a step failed outright, or Groq's daily limit stopped reading
     return "plan_queries"
 

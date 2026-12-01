@@ -72,3 +72,11 @@ export async function downloadDatasheet(id, productId) {
 export const getSearches = () => request('/api/searches')
 
 export const getSearch = (id) => request(`/api/searches/${id}`)
+const query = (params) => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()
+  return q ? `?${q}` : ''
+}
+
+// every seller found across searches; params: { device_type, q, country }
+export const getSuppliers = (params = {}) => request(`/api/suppliers${query(params)}`)
+export const suppliersCsvUrl = (params = {}) => `/api/suppliers.csv${query(params)}`

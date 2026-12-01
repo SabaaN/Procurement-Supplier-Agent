@@ -38,6 +38,7 @@ class SharedCriteria(BaseModel):
     quantity: int = Field(default=1, ge=1)
     flexible_budget: bool = False  # keep products a little over budget_max (BUDGET_TOLERANCE), flagged
     pakistan_only: bool = False  # only sellers in Pakistan: searches target Pakistan, others are dropped
+    fresh_search: bool = False  # skip the products already found and search the web again
     notes: str = ""  # free text; the only input an LLM has to interpret
 
     @model_validator(mode="after")
@@ -76,6 +77,11 @@ class ProductBase(BaseModel):
     # where the seller is selling from (services/vendor.py, no model call), e.g. "China (Shenzhen)"; None: unknown
     vendor: str | None = None
     vendor_evidence: list[str] = []  # the clues it rests on, e.g. ["address on page", "phone +86"]
+    # product memory (services/catalog.py)
+    from_catalog: bool = False  # found by an earlier search, not read again this time
+    checked_at: datetime | None = None  # when its page was last read
+    price_change: dict | None = None  # {"from", "currency", "since", "pct"}: the price before this one
+    price_history: list[dict] = []  # the last few prices: [{"price", "currency", "seen_at"}]
     # filled in by the filter / score steps
     requirements_met: list[str] = []
     requirements_missed: list[str] = []

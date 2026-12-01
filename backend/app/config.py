@@ -77,6 +77,10 @@ class Settings:
     # Use GROQ_FALLBACK_MODEL too whenever the main model is at its per-minute limit. Each model has its
     # own per-minute allowance, so pages are read about twice as fast. 0: the backup is used only once
     # the main model's daily allowance is gone.
+    # Look in the products already read before searching the web. When enough saved products from the
+    # last CATALOG_MAX_AGE_DAYS match, the search finishes at once (no web search, no Groq tokens).
+    catalog_first: bool = os.getenv("CATALOG_FIRST", "1").lower() in ("1", "true", "yes")
+    catalog_max_age_days: float = float(os.getenv("CATALOG_MAX_AGE_DAYS", "7"))
     groq_spread_models: bool = os.getenv("GROQ_SPREAD_MODELS", "1").lower() in ("1", "true", "yes")
     db_path: Path = BACKEND_DIR / "data" / "app.db"
 

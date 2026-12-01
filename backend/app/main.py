@@ -17,7 +17,7 @@ from pydantic import BaseModel, ValidationError
 from .devices import UnsupportedDevice, get_device, list_devices
 from .devices.base import ProductBase
 from .runner import run_search
-from .services import datasheets, store
+from .services import catalog, datasheets, store
 from .services.contacts import enrich
 
 TERMINAL = {"done", "failed"}
@@ -175,7 +175,18 @@ CORE_COLUMNS = [
     ("close_notes", "close_notes"), ("requirements_missed", "requirements_missed"),
     ("misses", "Not an exact match because"),
     ("flags", "flags"), ("fetched_at", "fetched_at"),
+    ("price_change", "Price change"), ("checked_at", "Saved result, last checked"),
 ]
+
+
+def _change_text(change: dict | None) -> str | None:
+    """{'pct': -12.0, 'from': 9000, 'currency': 'PKR', 'since': '2026-11-03...'}
+    -> '12% lower than on 2026-11-03 (was 9000 PKR)'."""
+    if not change:
+        return None
+    pct = change.get("pct") or 0
+    was = f"{change.get('from'):g} {change.get('currency') or ''}".strip()
+    return f"{abs(pct):g}% {'lower' if pct < 0 else 'higher'} than on {str(change.get('since'))[:10]} (was {was})"
 
 
 def _cell(value):
@@ -203,12 +214,52 @@ def export_csv(search_id: str, shortlist_only: bool = Query(False)):
     for p in products:
         if "product_link" not in p:  # saved before contact columns existed: fill what we can
             p = {**enrich(p, None), **{k: v for k, v in p.items() if v is not None}}
+        p = {**p, "price_change": _change_text(p.get("price_change")),
+             "checked_at": str(p["checked_at"])[:10] if p.get("from_catalog") and p.get("checked_at") else None}
         writer.writerow([_cell(p.get(key)) for key, _ in columns])
     return Response(
         "\ufeff" + out.getvalue(),  # the BOM makes Excel read the file as UTF-8
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="results-{search_id[:8]}.csv"'},
     )
+
+# ---- product memory: supplier directory and price history ----
+
+@app.get("/api/suppliers")
+def suppliers(device_type: str | None = None, q: str | None = None, country: str | None = None):
+    """Every seller the agent has found, one per website, most useful first."""
+    return {"suppliers": catalog.suppliers(device_type or None, q or None, country or None)}
+
+
+SUPPLIER_COLUMNS = [
+    ("name", "Company name"), ("website", "Website"), ("vendor", "Vendor"), ("emails", "Email"),
+    ("phones", "Contact no"), ("devices", "Sells"), ("products", "Products found"),
+    ("times_shown", "Times in results"), ("first_seen", "First seen"), ("last_seen", "Last seen"),
+]
+
+
+@app.get("/api/suppliers.csv")
+def suppliers_csv(device_type: str | None = None, q: str | None = None, country: str | None = None):
+    labels = {d["key"]: d["label"] for d in list_devices()}
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow([header for _, header in SUPPLIER_COLUMNS])
+    for s in catalog.suppliers(device_type or None, q or None, country or None):
+        s = {**s, "devices": [labels.get(d, d) for d in s["devices"]],
+             "first_seen": s["first_seen"][:10], "last_seen": s["last_seen"][:10]}
+        writer.writerow([_cell(s.get(key)) for key, _ in SUPPLIER_COLUMNS])
+    return Response(
+        "\ufeff" + out.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="suppliers.csv"'},
+    )
+
+
+@app.get("/api/price-history")
+def price_history(url: str):
+    """Every price a product page was seen at, oldest first."""
+    return {"url": url, "points": catalog.price_history(url)}
+
 
 # ---- datasheets ----
 

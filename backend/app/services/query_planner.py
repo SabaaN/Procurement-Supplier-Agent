@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from ..config import settings
 from ..devices import get_device
-from . import llm
+from . import llm, seller_country
 
 log = logging.getLogger(__name__)
 
@@ -30,10 +30,30 @@ SYSTEM = (
 LOCAL_MARKET = {"PKR": "Pakistan", "AED": "UAE", "INR": "India", "GBP": "UK", "EUR": "Europe"}
 
 
+# Template queries when the buyer wants sellers in one country only. Every query names the country, so
+# the search finds sellers there whatever currency the buyer uses.
+COUNTRY_QUERIES = {
+    "Pakistan": ["{name} {terms} price in Pakistan", "{name} {terms} Karachi Lahore",
+                 "{name} {terms} buy online Pakistan"],
+    "China": ["{name} {terms} manufacturer China", "{name} {terms} supplier Alibaba",
+              "{name} {terms} factory price Made-in-China"],
+}
+CAMERA_SUFFIX = {"Pakistan": "price in Pakistan", "China": "China supplier"}
+COUNTRY_PROMPT = {
+    "Pakistan": "Only sellers in Pakistan: EVERY query must find shops, distributors or vendors in Pakistan "
+                "(e.g. end with 'price in Pakistan', or name Karachi, Lahore or Islamabad, or Pakistani "
+                "marketplaces). Do not write queries that would find sellers in other countries.",
+    "China": "Only sellers in China: EVERY query must find Chinese manufacturers, factories or suppliers (e.g. "
+             "add 'manufacturer China', 'China supplier' or 'factory price', or name Alibaba, Made-in-China, "
+             "Global Sources or Shenzhen). Do not write queries that would find sellers in other countries.",
+}
+
+
 def _market(criteria: dict | None) -> str | None:
-    """Where the buyer shops: Pakistan when they asked for Pakistani sellers only, else from the currency."""
+    """Where to look: the seller country the buyer chose, which comes before their currency; otherwise the
+    country of the currency (PKR -> Pakistan)."""
     criteria = criteria or {}
-    return "Pakistan" if criteria.get("pakistan_only") else LOCAL_MARKET.get(criteria.get("currency", ""))
+    return seller_country.wanted(criteria) or LOCAL_MARKET.get(criteria.get("currency", ""))
 
 
 def spec_items(device, criteria: dict) -> list[dict]:
@@ -75,7 +95,7 @@ def fallback_queries(device, items: list[dict], attempt: int, criteria: dict | N
     later attempts drop must-have specs one by one to widen the search."""
     name = device.search_term or f"industrial {device.label.lower()}"
     market = _market(criteria)
-    pk_only = bool((criteria or {}).get("pakistan_only"))
+    only = seller_country.wanted(criteria)
     required = [i["term"] for i in items if i["level"] == "must" and i["term"]]
     nice = [i["term"] for i in items if i["level"] == "nice" and i["term"]]
     if attempt == 1:
@@ -86,15 +106,14 @@ def fallback_queries(device, items: list[dict], attempt: int, criteria: dict | N
         # Keep industrial machine vision prominent while opening the fallback to everyday cameras too.
         bases = ["machine vision camera", "industrial camera", "digital camera", "video camera"]
         queries = [f"{base} {terms} price" for base in bases]
-        if pk_only:  # every query names Pakistan
-            queries = [f"{base} {terms} price in Pakistan" for base in bases]
+        if only:  # every query names the country
+            queries = [f"{base} {terms} {CAMERA_SUFFIX.get(only, 'price in ' + only)}" for base in bases]
         elif market:
             queries[0] = f"machine vision camera {terms} price in {market}"
         return [" ".join(q.split()) for q in queries[: settings.max_queries]]
-    if pk_only:
-        queries = [f"{name} {terms} price in Pakistan", f"{name} {terms} Karachi Lahore",
-                   f"{name} {terms} buy online Pakistan"]
-        return [" ".join(q.split()) for q in queries]
+    if only:
+        templates = COUNTRY_QUERIES.get(only, ["{name} {terms} price in " + only, "{name} {terms} supplier " + only])
+        return [" ".join(t.format(name=name, terms=terms).split()) for t in templates]
     queries = [f"{name} {terms} price", f"{name} {terms} buy online"]
     if market:
         queries.insert(0, f"{name} {terms} price in {market}")
@@ -119,10 +138,12 @@ def _prompt(device, items: list[dict], criteria: dict, attempt: int, previous) -
     ]
     if criteria.get("notes"):
         parts.append(f"Buyer notes: {criteria['notes']}")
-    if criteria.get("pakistan_only"):
-        parts.append("Only sellers in Pakistan: EVERY query must find shops, distributors or vendors in Pakistan "
-                     "(e.g. end with 'price in Pakistan', or name Karachi, Lahore or Islamabad, or Pakistani "
-                     "marketplaces). Do not write queries that would find sellers in other countries.")
+    only = seller_country.wanted(criteria)
+    if only:
+        parts.append(COUNTRY_PROMPT.get(only, f"Only sellers in {only}: every query must find sellers there."))
+        if criteria.get("currency") and market != LOCAL_MARKET.get(criteria["currency"]):
+            parts.append(f"The budget is in {criteria['currency']} only so prices can be compared: do not aim "
+                         f"the queries at the country of that currency.")
     elif market:
         parts.append(f"The buyer is in {market}: make at least one query find shops selling there "
                      f"(e.g. ending in 'price in {market}').")

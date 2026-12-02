@@ -158,16 +158,22 @@ the page (footers included), an international phone number, a country website (.
 "ships from". "Made in" and "place of origin" describe the product, not the seller, so they don't count.
 A page with no clues shows "Unknown" rather than a guess.
 
-### Search Pakistan market only
+### Seller country
 
-Ticking **Search Pakistan market only** sends `"pakistan_only": true`. Then:
+**Seller country** on the form (Any country / Pakistan / China) sends `"seller_country": "China"` (the older
+`"pakistan_only": true` still works and means Pakistan). The country comes before the currency: with China chosen
+and a PKR budget, searches still aim at Chinese suppliers, and prices are still converted to PKR for comparison.
+Then (`app/services/seller_country.py`):
 
-- every search query targets sellers in Pakistan ("... price in Pakistan", Karachi, Lahore), and Tavily is
-  asked to prefer results from Pakistan (older tavily-python versions without that option still work);
-- a seller counts as Pakistani only when its page shows evidence, checked in Python (`app/services/pakistan.py`):
-  a .pk website, a Pakistani phone number (+92 / 03xx), a price in PKR (or "Rs" with no sign of India), or an
-  address in a Pakistani city. "We ship to Pakistan" does not count;
+- every search query names the country (China: "... manufacturer China", "... supplier Alibaba"; Pakistan:
+  "... price in Pakistan", Karachi, Lahore), and Tavily is asked to prefer results from there;
+- a seller counts only when its page shows evidence, checked in Python. Pakistan: a .pk website, a Pakistani
+  phone number (+92 / 03xx), a price in PKR (or "Rs" with no sign of India), or an address in a Pakistani city
+  (`app/services/pakistan.py`). China: the Vendor column's detection, i.e. a Chinese address, a +86 number, a .cn
+  website or Made-in-China.com; Alibaba, AliExpress and DHgate count unless a page clearly shows another country.
+  "We ship to ..." never counts;
 - pages without that evidence are skipped before the model reads them, and products without it are dropped
-  ("No sign the seller is in Pakistan"); foreign sellers are never shown as closest matches.
+  ("No sign the seller is in China"); sellers elsewhere are never shown as closest matches.
 
-The CSV's **Seller in Pakistan** column lists the evidence found for each product.
+The CSV's **Seller in Pakistan** column lists the Pakistani evidence found for each product; the **Vendor**
+column shows every seller's country.

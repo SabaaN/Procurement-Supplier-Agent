@@ -13,7 +13,7 @@ Anything else goes to the model as before. The rules are deliberately cautious: 
 import re
 from urllib.parse import urlsplit
 
-from . import pakistan
+from . import seller_country
 
 # whole path segments that are never a product page
 _NOT_PRODUCT_PATH = re.compile(
@@ -31,13 +31,14 @@ LISTING_MIN_LINKS = 8  # product links on the page
 LISTING_MIN_PRICES = 4  # separate prices shown
 
 
-def triage(device, page: dict, pakistan_only: bool = False) -> str | None:
-    """'not_product', 'not_pakistan', 'listing', or None (send it to the model)."""
+def triage(device, page: dict, country: str | None = None) -> str | None:
+    """'not_product', 'not_country', 'listing', or None (send it to the model).
+    country: the only seller country the buyer wants (services/seller_country.py), or None."""
     path = urlsplit(page.get("url", "")).path
     if _NOT_PRODUCT_PATH.search(path):
         return "not_product"
-    if pakistan_only and not pakistan.page_evidence(page):
-        return "not_pakistan"  # the buyer only wants sellers in Pakistan, and this page shows no sign of it
+    if country and not seller_country.page_matches(page, country):
+        return "not_country"  # the buyer only wants sellers in that country, and this page shows no sign of it
 
     links = page.get("links") or {}
     prices = links.get("prices") or {}

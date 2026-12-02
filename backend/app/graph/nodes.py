@@ -16,7 +16,7 @@ from .checks import check_product
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from ..config import settings
 from ..services import (
-    cache, catalog, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, triage, vendor, web_search,
+    cache, catalog, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, seller_country, triage, vendor, web_search,
 )
 from . import scoring
 
@@ -107,7 +107,7 @@ def plan_queries(state: SearchState) -> dict:
 
 def search(state: SearchState) -> dict:
     """Run each planned query on Tavily; keep only URLs we haven't seen in earlier attempts."""
-    pk_only = bool((state.get("criteria") or {}).get("pakistan_only"))
+    where = seller_country.wanted(state.get("criteria"))
     urls = list(state.get("urls", []))
     hits = list(state.get("hits", []))
     known = set(urls)
@@ -116,7 +116,7 @@ def search(state: SearchState) -> dict:
 
     def one(q):
         try:
-            return web_search.search_web(q, country="pakistan" if pk_only else None), None
+            return web_search.search_web(q, country=seller_country.SEARCH_COUNTRY.get(where)), None
         except web_search.SearchError as e:
             return [], str(e)
 
@@ -182,7 +182,7 @@ def fetch_clean(state: SearchState) -> dict:
 
 
 def _extract_pages(device_key: str, pages: list[dict], label: str = "page",
-                   pakistan_only: bool = False) -> tuple[list, Counter, str, str | None]:
+                   country: str | None = None) -> tuple[list, Counter, str, str | None]:
     """Run (or reuse cached) extraction on each page.
     Returns ([(page, kind, product)], kind counts, last error, daily-limit message or None).
     Obvious non-product pages and shop listings are recognised in Python first, without a model call.
@@ -193,11 +193,11 @@ def _extract_pages(device_key: str, pages: list[dict], label: str = "page",
     for i, page in enumerate(pages, 1):
         emit("extract", "running", f"Extracting specs from {label} {i} of {len(pages)}", done=i, total=len(pages))
         cached = cache.get_extraction(page["url"], key, settings.extraction_cache_hours)
-        obvious = None if cached is not None else triage.triage(device, page, pakistan_only)
+        obvious = None if cached is not None else triage.triage(device, page, country)
         if cached is not None:
             kind, product = cached["kind"], cached["product"]
-        elif obvious in ("not_product", "not_pakistan"):
-            counts["skipped" if obvious == "not_product" else "not_pakistan"] += 1
+        elif obvious in ("not_product", "not_country"):
+            counts["skipped" if obvious == "not_product" else "not_country"] += 1
             continue
         elif obvious == "listing":
             kind, product = "listing", None  # its product links are followed without reading it
@@ -243,10 +243,10 @@ def _listing_links(results: list, known: set[str]) -> list[str]:
     return links[: settings.max_followed_per_attempt]
 
 
-def _kind_summary(counts: Counter) -> str:
+def _kind_summary(counts: Counter, country: str | None = None) -> str:
     names = [("listing", "listing pages"), ("wrong_type", "wrong kind of product"),
              ("other", "not product pages"), ("skipped", "skipped without a model call"),
-             ("not_pakistan", "skipped: seller not in Pakistan"), ("failed", "failed"),
+             ("not_country", f"skipped: seller not in {country or 'the chosen country'}"), ("failed", "failed"),
              ("not_read", "not read: daily limit")]
     return ", ".join(f"{counts[k]} {name}" for k, name in names if counts[k]) or "nothing else"
 
@@ -257,8 +257,8 @@ def extract(state: SearchState) -> dict:
     device_key = state["device_type"]
     pages = list(state["pages"])
     ok_pages = [p for p in pages if p["ok"]]  # skip pages that failed to download
-    pk_only = bool((state.get("criteria") or {}).get("pakistan_only"))
-    results, counts, last_error, limited = _extract_pages(device_key, ok_pages, pakistan_only=pk_only)
+    where = seller_country.wanted(state.get("criteria"))
+    results, counts, last_error, limited = _extract_pages(device_key, ok_pages, country=where)
 
     if ok_pages and not limited and counts["failed"] == len(ok_pages):  # the model never worked: stop instead of looping
         emit("extract", "failed", f"Extraction failed: {last_error}")
@@ -273,7 +273,7 @@ def extract(state: SearchState) -> dict:
         pages += followed
         urls += follow
         more, more_counts, _, limited = _extract_pages(device_key, [p for p in followed if p["ok"]],
-                                                       label="linked page", pakistan_only=pk_only)
+                                                       label="linked page", country=where)
         results += more
         counts.update(more_counts)
 
@@ -287,7 +287,7 @@ def extract(state: SearchState) -> dict:
     if limited and not products:
         emit("extract", "failed", f"{limited}. No products could be read.")
         return {"products": [], "pages": pages, "urls": urls, "error": limited}
-    emit("extract", "done", f"{len(products)} products extracted ({_kind_summary(counts)})")
+    emit("extract", "done", f"{len(products)} products extracted ({_kind_summary(counts, where)})")
     out = {"products": products, "pages": pages, "urls": urls}
     if limited:
         out["llm_limited"] = limited  # stop widening: further attempts could not be read either
@@ -363,8 +363,9 @@ def filter_products(state: SearchState) -> dict:
         verdict = check_product(c, p, checks=device.checks, units=device.units,
                                 strict=settings.strict_requirements, tolerance=settings.flexible_tolerance)
         reasons += verdict["dropped_for"]
-        if c.get("pakistan_only") and not p.get("pakistan_evidence"):
-            reasons.append(NOT_IN_PAKISTAN)
+        where = seller_country.wanted(c)
+        if where and not seller_country.product_matches(p, where):
+            reasons.append(seller_country.not_in(where))
         flags += [f"{label}: not found on page" for label in verdict["unknown"]]
         product = {
             **p,
@@ -412,7 +413,7 @@ def route_after_filter(state: SearchState) -> str:
 NEAR_MISS_PENALTY = 15  # match points removed per miss, so a closest match never looks like a full one
 
 
-NOT_IN_PAKISTAN = "No sign the seller is in Pakistan"
+NOT_IN_PAKISTAN = seller_country.not_in("Pakistan")  # kept for code that names it
 
 
 def closest_matches(dropped: list[dict], n: int) -> list[dict]:
@@ -426,8 +427,8 @@ def score(state: SearchState) -> dict:
     If nothing matched fully, the closest products are scored and returned instead, marked near_miss."""
     candidates = state["candidates"]
     if not candidates and state.get("dropped") and settings.closest_matches > 0:
-        # with "Pakistan market only", a foreign seller is never offered as a closest match
-        pool = [d for d in state["dropped"] if NOT_IN_PAKISTAN not in d["reasons"]]
+        # with a seller country chosen, a seller elsewhere is never offered as a closest match
+        pool = [d for d in state["dropped"] if not any(map(seller_country.is_not_in_reason, d["reasons"]))]
         candidates = closest_matches(pool, settings.closest_matches)
         if candidates:
             emit("rank", "running", f"No exact matches: showing the {len(candidates)} closest")

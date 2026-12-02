@@ -9,7 +9,7 @@ export function buildCriteria({
   currency,
   notes,
   flexibleBudget = false,
-  pakistanOnly = false,
+  sellerCountry = '',
   freshSearch = false,
 }) {
   const criteria = { currency }
@@ -30,7 +30,7 @@ export function buildCriteria({
     }
   }
   if (flexibleBudget && criteria.budget_max !== undefined) criteria.flexible_budget = true
-  if (pakistanOnly) criteria.pakistan_only = true
+  if (sellerCountry) criteria.seller_country = sellerCountry
   if (freshSearch) criteria.fresh_search = true
   return criteria
 }
@@ -93,7 +93,8 @@ export function summarizeCriteria(criteria, fields) {
   }
   if (criteria.flexible_budget) chips[chips.length - 1] = { text: `${chips.at(-1).text} (flexible)`, flexible: true }
   if (quantity !== undefined) chips.push({ text: `Qty ${number(quantity)}`, required: false })
-  if (criteria.pakistan_only) chips.push({ text: 'Sellers in Pakistan only', required: true })
+  const country = criteria.seller_country || (criteria.pakistan_only ? 'Pakistan' : null)
+  if (country) chips.push({ text: `Sellers in ${country} only`, required: true })
   if (criteria.fresh_search) chips.push({ text: 'Fresh web search', required: false })
   return chips
 }

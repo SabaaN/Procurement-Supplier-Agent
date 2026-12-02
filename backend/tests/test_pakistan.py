@@ -116,8 +116,8 @@ def local(url="https://shop.pk/p/2"):
 
 def test_foreign_pages_are_skipped_before_the_model_only_when_asked():
     plc = get_device("plc")
-    assert triage(plc, foreign(), pakistan_only=True) == "not_pakistan"
-    assert triage(plc, local(), pakistan_only=True) is None
+    assert triage(plc, foreign(), "Pakistan") == "not_country"
+    assert triage(plc, local(), "Pakistan") is None
     assert triage(plc, foreign()) is None  # flag off: read as before
 
 

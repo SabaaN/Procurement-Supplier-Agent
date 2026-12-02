@@ -103,6 +103,20 @@
   margin-top: var(--space-2);
 }
 
+.form__country {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.form__country select {
+  width: auto;
+  min-width: 10rem;
+  min-height: 34px;
+  padding-block: var(--space-1);
+}
+
 .form__optionhelp {
   margin: 0;
   max-width: 68ch;

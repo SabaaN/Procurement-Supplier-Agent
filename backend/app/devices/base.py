@@ -37,9 +37,18 @@ class SharedCriteria(BaseModel):
     currency: str = "PKR"
     quantity: int = Field(default=1, ge=1)
     flexible_budget: bool = False  # keep products a little over budget_max (BUDGET_TOLERANCE), flagged
-    pakistan_only: bool = False  # only sellers in Pakistan: searches target Pakistan, others are dropped
+    # only sellers in this country: searches aim there (before the currency) and others are dropped
+    seller_country: Literal["Pakistan", "China"] | None = None
+    pakistan_only: bool = False  # older form of seller_country="Pakistan", still accepted
     fresh_search: bool = False  # skip the products already found and search the web again
     notes: str = ""  # free text; the only input an LLM has to interpret
+
+    @model_validator(mode="after")
+    def _seller_country(self):
+        if self.pakistan_only and self.seller_country is None:
+            self.seller_country = "Pakistan"
+        self.pakistan_only = self.seller_country == "Pakistan"
+        return self
 
     @model_validator(mode="after")
     def _check_budget_order(self):

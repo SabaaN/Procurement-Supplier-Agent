@@ -6,6 +6,19 @@ import './SearchForm.css'
 
 const CURRENCIES = ['PKR', 'USD', 'EUR', 'GBP', 'AED', 'CNY']
 
+// "" = anywhere. The chosen country comes before the currency: searches aim at sellers there.
+const SELLER_COUNTRIES = [
+  ['', 'Any country'],
+  ['Pakistan', 'Pakistan'],
+  ['China', 'China'],
+]
+const COUNTRY_HELP = {
+  Pakistan:
+    'Only sellers that show they are in Pakistan: a .pk website, a Pakistani phone number, a price in PKR or an address in a Pakistani city.',
+  China:
+    'Only Chinese manufacturers and suppliers: a Chinese address, a +86 phone number, a .cn website, or Made-in-China.com, Alibaba and similar marketplaces.',
+}
+
 export default function SearchForm({ onStarted }) {
   const [devices, setDevices] = useState([])
   const [device, setDevice] = useState('')
@@ -13,7 +26,7 @@ export default function SearchForm({ onStarted }) {
   const [values, setValues] = useState({})
   const [levels, setLevels] = useState({})
   const [flexibleBudget, setFlexibleBudget] = useState(false)
-  const [pakistanOnly, setPakistanOnly] = useState(false)
+  const [sellerCountry, setSellerCountry] = useState('')
   const [freshSearch, setFreshSearch] = useState(false)
   const [currency, setCurrency] = useState('PKR')
   const [notes, setNotes] = useState('')
@@ -68,7 +81,7 @@ export default function SearchForm({ onStarted }) {
         currency,
         notes,
         flexibleBudget,
-        pakistanOnly,
+        sellerCountry,
         freshSearch,
       })
       const { id } = await createSearch(device, criteria)
@@ -124,10 +137,15 @@ export default function SearchForm({ onStarted }) {
         </div>
 
         <div className="form__options">
-          <label className="switch">
-            <input type="checkbox" checked={pakistanOnly} onChange={(e) => setPakistanOnly(e.target.checked)} />
-            <span className="switch__track" aria-hidden="true" />
-            Search Pakistan market only
+          <label className="form__country">
+            Seller country
+            <select value={sellerCountry} onChange={(e) => setSellerCountry(e.target.value)}>
+              {SELLER_COUNTRIES.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="switch">
             <input type="checkbox" checked={freshSearch} onChange={(e) => setFreshSearch(e.target.checked)} />
@@ -135,10 +153,9 @@ export default function SearchForm({ onStarted }) {
             Search the web again
           </label>
         </div>
-        {(pakistanOnly || freshSearch) && (
+        {(sellerCountry || freshSearch) && (
           <p className="field__help form__optionhelp">
-            {pakistanOnly &&
-              'Only sellers that show they are in Pakistan: a .pk website, a Pakistani phone number, a price in PKR or an address in a Pakistani city. '}
+            {sellerCountry && `${COUNTRY_HELP[sellerCountry]} Prices are still shown in your currency. `}
             {freshSearch &&
               'Skips the products found in recent searches and reads the web from scratch: slower, and uses tokens.'}
           </p>

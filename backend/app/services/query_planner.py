@@ -54,6 +54,8 @@ def spec_items(device, criteria: dict) -> list[dict]:
             if f.kind in ("select", "multiselect"):
                 word = f.label.lower() if f.search_word is None else f.search_word
                 term = f"{term} {word}".strip()
+            elif f.search_word:  # a count that needs its noun: "16" -> "16 PoE"
+                term = f"{term} {f.search_word}"
         op = "at least " if f.name.startswith("min_") else "at most " if f.name.startswith("max_") else ""
         flexible = bool(req.get("flexible"))
         items.append(

@@ -104,7 +104,8 @@ class FieldDef(BaseModel):
     help: str | None = None
     has_required_toggle: bool = True  # shows the Required / Preferred switch
     # Word put after a chosen option in template search queries ("global" + "shutter"). None: the
-    # label; "": nothing, for options that read on their own ("through-beam", "M18").
+    # label; "": nothing, for options that read on their own ("through-beam", "M18"). On a number
+    # field, the noun after it ("16" + "PoE"); None there means just the number and unit.
     search_word: str | None = None
 
 

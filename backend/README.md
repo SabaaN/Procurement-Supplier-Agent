@@ -81,6 +81,14 @@ QR Code, Data Matrix, PDF417, Aztec, DotCode, MaxiCode, 1D barcodes), reads phon
 the ones ticked), finest code (a maximum, in mil: smaller reads smaller codes), reading distance (a minimum,
 in mm; "30 cm" on a page is converted) and IP rating.
 
+**NVR**: network video recorders for IP cameras (standalone, PoE, mini, and hybrid recorders that take IP
+cameras). Analog-only DVRs, CCTV kits sold with cameras, PoE switches and hard drives are skipped as "wrong kind
+of product". Specs: channels, max camera resolution (MP; "4K" counts as 8 MP), incoming bandwidth (Mbps), PoE
+ports (also read from model codes ending /16P or -16P when the page doesn't say), HDD bays, max capacity per HDD
+(TB; a "total" is split across the bays), video compression (all ticked; H.265+ includes H.265), 4K HDMI output,
+RAID, ONVIF, smart features (all ticked: face recognition, ANPR, perimeter protection, people & vehicle detection)
+and alarm inputs/outputs. The brand is read and shown but is not a search requirement.
+
 Encoder specs: encoder type, resolution (PPR for incremental, single-turn bits for absolute), multi-turn,
 output / interface, shaft type, shaft or bore diameter, housing diameter (a maximum: the space it must fit),
 your supply voltage (kept when it falls inside the encoder's range), max speed and IP rating.

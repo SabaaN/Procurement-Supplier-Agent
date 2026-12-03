@@ -92,7 +92,7 @@ export default function App() {
           <p>Find, compare and rank industrial devices against your requirements.</p>
           </div>
         </div>
-        <div className="page__actions">
+        <nav className="page__actions" aria-label="Main navigation">
           <span className="live-pill"><i /> Live sourcing</span>
           <button type="button" className="btn btn--quiet" onClick={() => setSuppliersOpen(true)}>
             Suppliers
@@ -100,7 +100,7 @@ export default function App() {
           <button type="button" className="btn btn--quiet" onClick={() => setHistoryOpen(true)}>
             Past searches
           </button>
-        </div>
+        </nav>
       </header>
 
       <main className="page__main">
@@ -122,6 +122,23 @@ export default function App() {
           <ResultsTable search={search} results={results} />
         )}
       </main>
+
+      <footer className="page__footer">
+        <div className="footer__brand">
+          <span className="footer__mark" aria-hidden="true">P</span>
+          <div>
+            <strong>Procurement &amp; Supplier Agent</strong>
+            <span>Smarter sourcing starts here.</span>
+          </div>
+        </div>
+        <div className="footer__meta">
+          <span>Procurement intelligence</span>
+          <i aria-hidden="true" />
+          <span>Pakistan</span>
+          <i aria-hidden="true" />
+          <span>© {new Date().getFullYear()}</span>
+        </div>
+      </footer>
 
       <HistoryPanel
         open={historyOpen}

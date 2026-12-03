@@ -72,12 +72,28 @@ export default function App() {
 
   return (
     <div className="page">
+      <div className="ambient-scene" aria-hidden="true">
+        <span className="ambient-shape ambient-shape--ring" />
+        <span className="ambient-shape ambient-shape--diamond" />
+        <span className="ambient-shape ambient-shape--orb" />
+        <span className="ambient-shape ambient-shape--grid" />
+        <span className="ambient-shape ambient-shape--ring-small" />
+        <span className="ambient-shape ambient-shape--square" />
+        <span className="ambient-shape ambient-shape--triangle" />
+        <span className="ambient-shape ambient-shape--plus" />
+        <span className="ambient-shape ambient-shape--satellite" />
+      </div>
       <header className="page__header">
-        <div>
+        <div className="page__identity">
+          <div className="brand-mark" aria-hidden="true"><span>◎</span></div>
+          <div className="page__copy">
+            <span className="eyebrow">Procurement intelligence · Pakistan</span>
           <h1>Procurement &amp; Supplier Agent</h1>
           <p>Find, compare and rank industrial devices against your requirements.</p>
+          </div>
         </div>
         <div className="page__actions">
+          <span className="live-pill"><i /> Live sourcing</span>
           <button type="button" className="btn btn--quiet" onClick={() => setSuppliersOpen(true)}>
             Suppliers
           </button>

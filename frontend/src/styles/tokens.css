@@ -1,64 +1,20 @@
-/* One dark theme: midnight navy, brass for actions and selections, warm white text. */
 :root {
-  color-scheme: dark; /* native selects, number spinners and scrollbars follow */
-
+  color-scheme: light;
   --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-serif: 'Libre Caslon Text', Georgia, 'Times New Roman', serif;
-  --font-display: 'Libre Caslon Display', 'Libre Caslon Text', Georgia, serif;
+  --font-serif: 'Libre Caslon Text', Georgia, serif;
+  --font-display: 'Libre Caslon Display', Georgia, serif;
   --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
-
-  /* scale: 14 / 16 / 20 / 26 / 40 */
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.625rem;
-  --text-display: 2.5rem;
-
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 3rem;
-
-  --card-pad: var(--space-6); /* inside panels (smaller on phones) */
-
-  --radius: 12px; /* panels */
-  --radius-sm: 6px; /* inputs, buttons */
-
-  --bg: #0f1420; /* deeper than the panels, so they sit forward */
-  --surface: #161d2c;
-  --surface-2: #1c2536; /* inputs and inset areas */
-  --surface-3: #243049; /* hover on inset areas */
-  --border: #263046;
-  --border-strong: #37445f;
-  --text: #e8e6df;
-  --muted: #98a0b0;
-
-  --wine: #c9a24d; /* primary buttons (brass) */
-  --wine-hover: #d8b462;
-  --accent: #c9a24d; /* fills and selected borders */
-  --accent-contrast: #121826; /* text on brass: navy, not white, so it reads */
-  --accent-soft: #2a2a24; /* selected backgrounds: a dark brass wash */
-  --link: #e3c27a; /* text links and focus */
-  --ring: 0 0 0 3px rgb(201 162 77 / 0.3); /* focus around inputs */
-  --brass: #e3c27a; /* small highlights, e.g. the "close match" note */
-
-  --ok: #8fc9a8;
-  --ok-soft: #17281f;
-  --warn: #e7a86a;
-  --warn-soft: #33261a;
-  --danger: #ef9a9a;
-  --danger-soft: #3a1d24;
-
-  /* panels lift a little off the page: a faint top light and a soft drop */
-  --shadow: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 40px -20px rgb(0 0 0 / 0.6);
-  --shadow-float: 0 12px 40px -8px rgb(0 0 0 / 0.65);
+  --text-sm: .875rem; --text-base: 1rem; --text-lg: 1.2rem; --text-xl: 1.65rem; --text-display: clamp(2rem, 4vw, 3.25rem);
+  --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem; --space-5: 1.5rem; --space-6: 2rem; --space-7: 3rem;
+  --card-pad: clamp(1.25rem, 3vw, 2.25rem);
+  --radius: 20px; --radius-sm: 10px;
+  --bg: #f6f2f4; --surface: #fffdfd; --surface-2: #f9f5f7; --surface-3: #efe8ed;
+  --border: #e8e0e5; --border-strong: #d2c5ce;
+  --text: #2b2028; --muted: #786d75;
+  --wine: #4d748a; --wine-hover: #3d6277; --accent: #63879b; --accent-contrast: #fff;
+  --accent-soft: #e8f0f3; --link: #456d83; --ring: 0 0 0 4px rgb(99 135 155 / .18); --brass: #d89045;
+  --ok: #5c8499; --ok-soft: #e8f0f3; --warn: #bd742f; --warn-soft: #fbf0e3; --danger: #b94b49; --danger-soft: #fbeceb;
+  --shadow: 0 12px 36px -24px rgb(43 65 76 / .2), 0 1px 2px rgb(43 65 76 / .05);
+  --shadow-float: 0 24px 70px -28px rgb(43 65 76 / .26);
 }
-
-@media (max-width: 768px) {
-  :root {
-    --card-pad: var(--space-4);
-  }
-}
+@media (max-width: 768px) { :root { --card-pad: 1.15rem; } }

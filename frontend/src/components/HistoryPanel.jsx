@@ -8,7 +8,10 @@ const STATUS_LABEL = { done: 'Finished', failed: 'Failed', running: 'Running', p
 function when(value) {
   if (!value) return ''
   const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString()
+  if (Number.isNaN(d.getTime())) return ''
+  // "3 Dec 2026, 11:38 AM"
+  const day = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return `${day}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
 }
 
 export default function HistoryPanel({ open, onClose, onPick, currentId }) {
@@ -55,11 +58,12 @@ export default function HistoryPanel({ open, onClose, onPick, currentId }) {
                   onClick={() => onPick(s.id)}
                 >
                   <span className="history__top">
-                    <strong>{s.device_label ?? s.device ?? 'Search'} #{s.id}</strong>
+                    <strong>{s.device_label ?? 'Search'}</strong>
                     <span className={`history__status history__status--${status}`}>
                       {STATUS_LABEL[status] ?? status}
                     </span>
                   </span>
+                  {s.specs && <span className="history__specs">{s.specs}</span>}
                   <span className="muted history__meta">
                     {when(s.created_at)}
                     {budget != null && ` · budget up to ${budget} ${s.criteria?.currency ?? ''}`}

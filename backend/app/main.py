@@ -8,6 +8,7 @@ import io
 import json
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -98,9 +99,57 @@ def _field_error(err: dict) -> dict:
     return {"field": field, "message": message}
 
 
+def _number(value) -> str:
+    """5.0 -> '5', 2.5 -> '2.5', 100000 -> '100,000'."""
+    return f"{value:,.0f}" if float(value).is_integer() else f"{value:g}"
+
+
+def _device_label(device_type: str) -> str:
+    try:
+        return get_device(device_type).label
+    except UnsupportedDevice:
+        return (device_type or "Search").replace("_", " ").capitalize()
+
+
+def spec_summary(device_type: str, criteria: dict | None, limit: int = 3) -> str:
+    """The specs a search asked for, short: '5 MP, 30 fps, GigE +2 more'. Empty when it asked for none."""
+    try:
+        fields = get_device(device_type).fields
+    except UnsupportedDevice:
+        return ""
+    parts = []
+    for f in fields:
+        c = (criteria or {}).get(f.name)
+        if not isinstance(c, dict) or c.get("value") in (None, "", [], False):
+            continue
+        value = c["value"]
+        if f.kind == "number":
+            text = f"{_number(value)} {f.unit}" if f.unit else f"{f.label} {_number(value)}"
+        elif f.kind == "multiselect":
+            text = " / ".join(map(str, value))
+        elif f.kind == "toggle":
+            text = f.label
+        else:
+            text = str(value)
+        parts.append(text)
+    more = f" +{len(parts) - limit} more" if len(parts) > limit else ""
+    return ", ".join(parts[:limit]) + more
+
+
+def _csv_name(search: dict, what: str = "results") -> str:
+    """'Camera results 3 Dec 2026.csv': the device and the day the search ran."""
+    try:
+        day = datetime.fromisoformat(search.get("created_at") or "")
+    except ValueError:
+        day = datetime.now()
+    return f"{_device_label(search.get('device_type'))} {what} {day.day} {day:%b %Y}.csv"
+
+
 @app.get("/api/searches")
 def history():
-    return store.list_searches()
+    """Past searches, each with a readable title: device_label ('Camera') and specs ('5 MP, 30 fps')."""
+    return [{**s, "device_label": _device_label(s.get("device_type")),
+             "specs": spec_summary(s.get("device_type"), s.get("criteria"))} for s in store.list_searches()]
 
 
 @app.get("/api/searches/{search_id}")
@@ -220,7 +269,7 @@ def export_csv(search_id: str, shortlist_only: bool = Query(False)):
     return Response(
         "\ufeff" + out.getvalue(),  # the BOM makes Excel read the file as UTF-8
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="results-{search_id[:8]}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="{_csv_name(search)}"'},
     )
 
 # ---- product memory: supplier directory and price history ----

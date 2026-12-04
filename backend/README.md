@@ -94,9 +94,8 @@ panel, open-frame, adapter and rack types, AC-DC or DC-DC. Bench / lab supplies,
 PC power supplies, plain transformers and constant-current LED drivers are skipped as "wrong kind of product".
 Specs: output voltage (must match), output current and power (minimums; when a page gives two of volts, amps and
 watts, the third is worked out), input (single-phase AC, three-phase AC or DC), your input voltage (must fall in
-its input range, e.g. 230 or 400), mounting, efficiency, IP rating, max ambient temperature (the hottest
-temperature it runs in), certifications (all ticked: CE, UL, CB, RoHS), PFC, DC OK signal and fanless. The brand
-is read and shown but is not a search requirement.
+its input range, e.g. 230 or 400), mounting, efficiency and IP rating. The brand is read and shown but is not a
+search requirement.
 
 Encoder specs: encoder type, resolution (PPR for incremental, single-turn bits for absolute), multi-turn,
 output / interface, shaft type, shaft or bore diameter, housing diameter (a maximum: the space it must fit),

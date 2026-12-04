@@ -5,4 +5,3 @@ __pycache__/
 *.db
 notes.txt
 #switches
-#remove the last 5 specs from power supply: max ambient temperature,certifications, PFC, DC OK signal, fanless.

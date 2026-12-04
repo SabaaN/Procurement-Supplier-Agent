@@ -8,8 +8,7 @@ from pydantic import ValidationError
 
 from app.devices import get_device
 from app.devices.power_supply import (POWER_SUPPLY_CHECKS, PowerSupplyCriteria, PowerSupplyExtraction, amps,
-                                      input_range, max_temp, normalize_power_supply, percent, title_volts, volts,
-                                      watts)
+                                      input_range, normalize_power_supply, percent, title_volts, volts, watts)
 from app.graph import nodes
 from app.graph.checks import check_product
 from app.main import app
@@ -24,8 +23,7 @@ PSU = get_device("power_supply")
 def unit(**kw):
     base = dict(title="psu", source_url="https://s.test/p", price=9000, currency="PKR", output_voltage_v=24.0,
                 output_current_a=10.0, output_power_w=240.0, input_type="Single-phase AC", input_min_v=85.0,
-                input_max_v=264.0, mounting="DIN rail", efficiency_pct=93.0, ip_rating=20, max_temp_c=70.0,
-                certifications=["CE", "UL", "RoHS"], pfc=True, dc_ok=True, fanless=True)
+                input_max_v=264.0, mounting="DIN rail", efficiency_pct=93.0, ip_rating=20)
     return {**base, **kw}
 
 
@@ -87,12 +85,6 @@ def test_input(text, want):
     assert input_range(text) == want
 
 
-@pytest.mark.parametrize("text, t", [("-25 to +70 °C (derating above 55 °C)", 70), ("-30℃~+70℃", 70),
-                                     ("25-70 °C", 70), ("-40...+60°C", 60), ("0 to 50 degrees C", 50)])
-def test_hottest_ambient(text, t):
-    assert max_temp(text) == t
-
-
 def test_efficiency():
     assert percent("up to 93.5%") == 93.5 and percent("high") is None
 
@@ -106,26 +98,21 @@ def test_two_of_volts_amps_watts_give_the_third():
 
 def test_a_typical_din_rail_unit():
     out, flags = normalize_power_supply({
-        "title": "Mean Well HDR-60-24 24V 2.5A DIN Rail Power Supply", "input_voltage": "85-264VAC",
-        "certifications": ["CE", "cUL", "CB", "RoHS compliant"], "cooling": "Free air convection"})
+        "title": "Mean Well HDR-60-24 24V 2.5A DIN Rail Power Supply", "input_voltage": "85-264VAC"})
     assert (out["output_voltage_v"], out["output_current_a"], out["output_power_w"]) == (24, 2.5, 60)
-    assert (out["mounting"], out["fanless"], out["brand"]) == ("DIN rail", True, "Mean Well")
-    assert out["certifications"] == ["CE", "UL", "CB", "RoHS"] and flags == []
+    assert (out["mounting"], out["brand"], out["input_min_v"]) == ("DIN rail", "Mean Well", 85) and flags == []
 
 
-@pytest.mark.parametrize("text, want", [("Fan cooled", False), ("forced air", False), ("convection", True), ("", None)])
-def test_cooling(text, want):
-    assert normalize_power_supply({"cooling": text})[0]["fanless"] is want
+def test_the_removed_specs_are_gone():
+    removed = {"min_max_temp", "certifications", "pfc", "dc_ok", "fanless"}
+    assert not removed & set(PowerSupplyCriteria.model_fields) and not removed & {f.name for f in PSU.fields}
+    assert not {"operating_temperature", "certifications", "pfc", "dc_ok", "cooling"} & set(
+        PowerSupplyExtraction.model_fields)  # the model isn't asked for them: fewer tokens per page
 
 
 def test_unreadable_values_are_flagged_not_guessed():
     out, flags = normalize_power_supply({"output_voltage": "adjustable", "input_voltage": "universal"})
     assert out["output_voltage_v"] is None and out["input_min_v"] is None and len(flags) == 2
-
-
-def test_null_lists_from_the_model_are_accepted():
-    raw = PowerSupplyExtraction(is_product_page=False, is_listing_page=True, certifications=None)
-    assert normalize_power_supply(raw.model_dump())[0]["certifications"] == []
 
 
 # ---- the power supply's checks ----
@@ -142,11 +129,11 @@ def test_your_input_voltage_must_be_in_its_range():
     assert check(c, unit())["dropped_for"] == ["Input voltage: does not meet requirement"]
 
 
-def test_minimums_and_certifications():
-    c = {"min_current": {"value": 10, "required": True}, "min_max_temp": {"value": 60, "required": True},
-         "certifications": {"value": ["CE", "UL"], "required": True}}
-    assert check(c, unit())["met"] == ["Output current", "Max ambient temperature", "Certifications"]
-    assert len(check(c, unit(output_current_a=5.0, certifications=["CE"]))["dropped_for"]) == 2
+def test_minimums():
+    c = {"min_current": {"value": 10, "required": True}, "min_efficiency": {"value": 90, "required": True},
+         "min_ip": {"value": 20, "required": True}}
+    assert check(c, unit())["met"] == ["Output current", "Efficiency", "IP rating"]
+    assert len(check(c, unit(output_current_a=5.0, efficiency_pct=85.0))["dropped_for"]) == 2
 
 
 def test_flexible_current():
@@ -173,17 +160,13 @@ def test_a_power_supply_page_becomes_a_product(monkeypatch):
     raw = PowerSupplyExtraction(is_product_page=True, is_right_device_type=True, title="Phoenix QUINT4-PS/1AC/24DC/10",
                                 brand="Phoenix Contact", output_voltage="24 V DC", output_current="10 A",
                                 input_voltage="100-240 V AC (-15%/+10%), 110-250 V DC", mounting="DIN rail TS 35",
-                                efficiency="94.5 %", ip_rating="IP20", operating_temperature="-25 °C ... 70 °C",
-                                certifications=["UL 61010", "CE"], pfc=True, dc_ok=True, cooling="convection",
-                                price=60000, currency="PKR")
+                                efficiency="94.5 %", ip_rating="IP20", price=60000, currency="PKR")
     monkeypatch.setattr(extractor, "_llm", lambda *a: FakeLLM([raw]))
     kind, p = real_extract_page("power_supply", "https://s.test/quint", "", "Phoenix Contact power supply 24 V 10 A")
     assert kind == "product"
     assert (p["output_voltage_v"], p["output_current_a"], p["output_power_w"]) == (24, 10, 240)
     assert (p["input_type"], p["input_min_v"], p["input_max_v"]) == ("Single-phase AC", 100, 240)
-    assert (p["mounting"], p["efficiency_pct"], p["ip_rating"], p["max_temp_c"]) == ("DIN rail", 94.5, 20, 70)
-    assert (p["certifications"], p["pfc"], p["dc_ok"], p["fanless"], p["brand"]) == (
-        ["CE", "UL"], True, True, True, "Phoenix Contact")
+    assert (p["mounting"], p["efficiency_pct"], p["ip_rating"], p["brand"]) == ("DIN rail", 94.5, 20, "Phoenix Contact")
 
 
 # ---- search wording ----

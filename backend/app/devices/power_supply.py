@@ -5,12 +5,11 @@ from typing import Literal, get_args
 from pydantic import BaseModel, PositiveFloat, PositiveInt
 
 from .base import SHARED_FIELDS, DeviceDefinition, FieldDef, ProductBase, Req, SharedCriteria
-from .compare import all_of, at_least, equals, same_number, within_range
+from .compare import at_least, equals, same_number, within_range
 from .parse import ip_rating, pick, pick_all
 
 InputType = Literal["Single-phase AC", "Three-phase AC", "DC input"]
 Mounting = Literal["DIN rail", "Enclosed / panel", "Open frame", "Adapter / desktop", "Rack"]
-Cert = Literal["CE", "UL", "CB", "RoHS"]
 Brand = Literal[
     "Mean Well", "Phoenix Contact", "Siemens", "Omron", "Schneider Electric", "Weidmüller", "Puls", "TDK-Lambda",
     "Murrelektronik", "Delta", "Mornsun", "ABB", "Allen-Bradley", "Wago", "Traco", "Cosel", "XP Power", "Recom",
@@ -29,11 +28,6 @@ class PowerSupplyCriteria(SharedCriteria):
     mounting: Req[Mounting] | None = None
     min_efficiency: Req[PositiveFloat] | None = None  # %
     min_ip: Req[PositiveInt] | None = None
-    min_max_temp: Req[float] | None = None  # °C: the hottest ambient it runs in
-    certifications: Req[list[Cert]] | None = None  # all of these
-    pfc: Req[bool] | None = None
-    dc_ok: Req[bool] | None = None
-    fanless: Req[bool] | None = None
 
 
 class PowerSupplySpec(ProductBase):
@@ -48,11 +42,6 @@ class PowerSupplySpec(ProductBase):
     mounting: Mounting | None = None
     efficiency_pct: float | None = None
     ip_rating: int | None = None
-    max_temp_c: float | None = None
-    certifications: list[Cert] = []
-    pfc: bool | None = None
-    dc_ok: bool | None = None
-    fanless: bool | None = None
     brand: Brand | None = None  # read off the page and shown in results; not a search requirement
     extra_specs: dict[str, str] = {}
 
@@ -74,11 +63,6 @@ def _stub_spec(i: int, url: str) -> PowerSupplySpec:
         mounting=["DIN rail", "DIN rail", "Enclosed / panel"][i % 3],
         efficiency_pct=[89.0, 93.0, 91.0][i % 3],
         ip_rating=20,
-        max_temp_c=[70.0, 70.0, 60.0][i % 3],
-        certifications=[["CE", "RoHS"], ["CE", "UL", "CB", "RoHS"], ["CE"]][i % 3],
-        pfc=[False, True, True][i % 3],
-        dc_ok=[False, True, False][i % 3],
-        fanless=[True, True, False][i % 3],
         brand=["Mean Well", "Phoenix Contact", "Mornsun"][i % 3],
     )
 
@@ -103,11 +87,6 @@ class PowerSupplyExtraction(BaseModel):
     mounting: str | None = None  # as written: "DIN rail", "enclosed", "open frame"
     efficiency: str | None = None  # as written: "up to 93%"
     ip_rating: str | None = None
-    operating_temperature: str | None = None  # as written: "-25 to +70 °C (derating above 55 °C)"
-    certifications: list[str] | None = None  # null allowed: models write null for 'none found'
-    pfc: bool | None = None
-    dc_ok: bool | None = None
-    cooling: str | None = None  # as written: "free air convection", "fan"
 
 
 POWER_SUPPLY_HINT = (
@@ -119,10 +98,8 @@ POWER_SUPPLY_HINT = (
     "transformers, constant-current LED drivers, power banks, and bare DIY converter modules. "
     "Copy each spec exactly as written, with its unit: output_voltage (e.g. '24 V DC'), output_current "
     "(e.g. '10 A'), output_power (e.g. '240 W'), input_voltage (every input range, e.g. '85-264 VAC, "
-    "120-370 VDC' or '3 x 340-575 VAC'), mounting (e.g. 'DIN rail'), efficiency (e.g. '93%'), ip_rating, "
-    "operating_temperature (e.g. '-25 to +70 °C'), certifications (e.g. CE, UL, cUL, CB, RoHS), cooling (e.g. "
-    "'free air convection' or 'fan'). pfc: true if it has power factor correction (PFC). dc_ok: true if it has "
-    "a DC OK signal, relay or LED. brand: the maker. Report the price of a single unit."
+    "120-370 VDC' or '3 x 340-575 VAC'), mounting (e.g. 'DIN rail'), efficiency (e.g. '93%'), ip_rating. "
+    "brand: the maker. Report the price of a single unit."
 )
 
 # --- normalisation: loose LLM text -> the exact values our criteria use ---
@@ -132,12 +109,6 @@ _MOUNTING = [
     (r"adapt[eo]r|desktop|plug[\s-]?in|wall[\s-]?mount(ed)? adapter|external", "Adapter / desktop"),
     (r"\brack\b|\b1u\b|19\s*(\"|inch)", "Rack"),
     (r"enclosed|panel|chassis|metal case|box|cabinet|wall[\s-]?mount|screw", "Enclosed / panel"),
-]
-_CERT = [
-    (r"\bce\b", "CE"),
-    (r"\bc?ul\b|\bul\s?\d|\bcul|\bcurus|\bul[\s-]?listed|\bul[\s-]?recogni", "UL"),
-    (r"\bcb\b|\biecee\b", "CB"),
-    (r"\brohs\b", "RoHS"),
 ]
 _BRAND = [(rf"\b{re.escape(b.lower())}\b", b) for b in get_args(Brand)] + [
     (r"mean\s*well|meanwell|\bmw\b", "Mean Well"),
@@ -227,21 +198,6 @@ def percent(value) -> float | None:
     return best
 
 
-def max_temp(value) -> float | None:
-    """'-25 to +70 °C (derating above 55 °C)' -> 70: the hottest ambient written."""
-    s = str(value or "").lower().replace("℃", "°c").replace("−", "-")
-    found = []
-    for m in re.finditer(rf"([+-]?)\s*{_NUM}\s*(?:°\s*c|deg(?:rees)?\s*c|°)", s):
-        v = _num(m.group(2))
-        before = s[:m.start()].rstrip()
-        # '-25 °C' is minus 25; in '25-70 °C' the dash is a range, not a minus
-        if m.group(1) == "-" and not (before and before[-1].isdigit()):
-            v = -v
-        found.append(v)
-    best = max(found, default=None)
-    return best if best is not None and -60 <= best <= 150 else None
-
-
 def normalize_power_supply(raw: dict) -> tuple[dict, list[str]]:
     """Loose extraction -> PowerSupplySpec fields, plus flags. Unknown values become None, never guessed."""
     title = raw.get("title") or ""
@@ -253,7 +209,6 @@ def normalize_power_supply(raw: dict) -> tuple[dict, list[str]]:
     elif volt and watt and not amp:
         amp = round(watt / volt, 2)
     kind, lo, hi = input_range(raw.get("input_voltage"))
-    cooling = str(raw.get("cooling") or "").lower()
     brand = pick_all(raw.get("brand") or "", _BRAND) or pick_all(title, _BRAND)
     out = {
         "output_voltage_v": volt,
@@ -265,12 +220,6 @@ def normalize_power_supply(raw: dict) -> tuple[dict, list[str]]:
         "mounting": pick(raw.get("mounting"), _MOUNTING) or pick(title, _MOUNTING[:4]),
         "efficiency_pct": percent(raw.get("efficiency")),
         "ip_rating": ip_rating(raw.get("ip_rating")),
-        "max_temp_c": max_temp(raw.get("operating_temperature")),
-        "certifications": [c for c in get_args(Cert) if c in pick_all(raw.get("certifications") or [], _CERT)],
-        "pfc": raw.get("pfc"),
-        "dc_ok": raw.get("dc_ok"),
-        "fanless": (True if re.search(r"convection|fanless|no fan|passive", cooling)
-                    else False if re.search(r"\bfan\b|forced", cooling) else None),
         "brand": brand[0] if brand else None,
     }
     flags = []
@@ -291,14 +240,9 @@ POWER_SUPPLY_CHECKS = {
     "mounting": ("mounting", equals, "Mounting"),
     "min_efficiency": ("efficiency_pct", at_least, "Efficiency"),
     "min_ip": ("ip_rating", at_least, "IP rating"),
-    "min_max_temp": ("max_temp_c", at_least, "Max ambient temperature"),
-    "certifications": ("certifications", all_of, "Certifications"),
-    "pfc": ("pfc", equals, "PFC"),
-    "dc_ok": ("dc_ok", equals, "DC OK signal"),
-    "fanless": ("fanless", equals, "Fanless"),
 }
 POWER_SUPPLY_UNITS = {"output_voltage": "V", "min_current": "A", "min_power": "W", "mains_voltage": "V",
-                      "min_efficiency": "%", "min_max_temp": "°C"}
+                      "min_efficiency": "%"}
 
 
 POWER_SUPPLY = DeviceDefinition(
@@ -334,13 +278,6 @@ POWER_SUPPLY = DeviceDefinition(
                  search_word=""),
         FieldDef(name="min_efficiency", label="Efficiency", kind="number", unit="%", help="At least, e.g. 90"),
         FieldDef(name="min_ip", label="IP rating", kind="number", help="At least, e.g. 20 or 67"),
-        FieldDef(name="min_max_temp", label="Max ambient temperature", kind="number", unit="°C",
-                 help="At least: the hottest it must run in, e.g. 60"),
-        FieldDef(name="certifications", label="Certifications", kind="multiselect", options=list(get_args(Cert)),
-                 search_word="", help="All of these"),
-        FieldDef(name="pfc", label="PFC", kind="toggle", help="Power factor correction"),
-        FieldDef(name="dc_ok", label="DC OK signal", kind="toggle", help="A relay or LED that reports the output is OK"),
-        FieldDef(name="fanless", label="Fanless", kind="toggle", help="Cooled by convection: no fan to wear out"),
         *SHARED_FIELDS,
     ],
 )

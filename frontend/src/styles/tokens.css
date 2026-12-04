@@ -17,4 +17,15 @@
   --shadow: 0 12px 36px -24px rgb(43 65 76 / .2), 0 1px 2px rgb(43 65 76 / .05);
   --shadow-float: 0 24px 70px -28px rgb(43 65 76 / .26);
 }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #111a20; --surface: #1a272e; --surface-2: #22333c; --surface-3: #30444f;
+  --border: #344852; --border-strong: #526a76;
+  --text: #e8eff1; --muted: #a2b1b8;
+  --wine: #7098aa; --wine-hover: #83aabd; --accent: #80a6b7; --accent-contrast: #10202a;
+  --accent-soft: #293e49; --link: #a7c6d3; --ring: 0 0 0 4px rgb(128 166 183 / .24); --brass: #e0ad73;
+  --ok: #8eb4c3; --ok-soft: #263c46; --warn: #e2a56a; --warn-soft: #3c3026; --danger: #ec9995; --danger-soft: #402b2e;
+  --shadow: 0 14px 38px -22px rgb(0 0 0 / .58), 0 1px 2px rgb(0 0 0 / .32);
+  --shadow-float: 0 24px 70px -25px rgb(0 0 0 / .72);
+}
 @media (max-width: 768px) { :root { --card-pad: 1.15rem; } }

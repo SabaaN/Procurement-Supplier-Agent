@@ -17,6 +17,28 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [suppliersOpen, setSuppliersOpen] = useState(false)
   const [loadError, setLoadError] = useState(null)
+  const [localTime, setLocalTime] = useState(() => new Date())
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('procurement-theme') === 'dark' ? 'dark' : 'light'
+    } catch {
+      return 'light'
+    }
+  })
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem('procurement-theme', theme)
+    } catch {
+      // The toggle still works for this session if storage is unavailable.
+    }
+  }, [theme])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setLocalTime(new Date()), 1_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const stream = useSearchStream(search ? search.id : null)
   const results = useResults(search ? search.id : null, stream.status)
@@ -71,7 +93,7 @@ export default function App() {
   }
 
   return (
-    <div className="page">
+    <div className="page" data-theme={theme}>
       <div className="ambient-scene" aria-hidden="true">
         <span className="ambient-shape ambient-shape--ring" />
         <span className="ambient-shape ambient-shape--diamond" />
@@ -93,12 +115,34 @@ export default function App() {
           </div>
         </div>
         <nav className="page__actions" aria-label="Main navigation">
-          <span className="live-pill"><i /> Live sourcing</span>
-          <button type="button" className="btn btn--quiet" onClick={() => setSuppliersOpen(true)}>
-            Suppliers
+          <time className="local-time-pill" dateTime={localTime.toISOString()}>
+            <span className="local-time-pill__icon" aria-hidden="true" />
+            <strong>{localTime.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</strong>
+          </time>
+          <button
+            type="button"
+            className="btn btn--quiet theme-toggle"
+            aria-pressed={theme === 'dark'}
+            onClick={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
+          >
+            <span aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span>
+            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
           </button>
-          <button type="button" className="btn btn--quiet" onClick={() => setHistoryOpen(true)}>
-            Past searches
+          <button type="button" className="btn nav-feature" onClick={() => setSuppliersOpen(true)}>
+            <span className="nav-feature__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 10.5 12 4l9 6.5" /><path d="M5.5 9.5V20h13V9.5M9 20v-6h6v6" /><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01" />
+              </svg>
+            </span>
+            <span className="nav-feature__label">Suppliers</span>
+          </button>
+          <button type="button" className="btn nav-feature" onClick={() => setHistoryOpen(true)}>
+            <span className="nav-feature__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3.5 11a8.5 8.5 0 1 1 2.2 5.7" /><path d="M3.5 5.5V11h5.5M12 7v5l3.2 2" />
+              </svg>
+            </span>
+            <span className="nav-feature__label">Past searches</span>
           </button>
         </nav>
       </header>

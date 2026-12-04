@@ -14,8 +14,9 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from app.config import settings
+from app.devices import get_device
 from app.graph import nodes
-from app.services import extractor
+from app.services import extractor, triage
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # product titles on Windows consoles
@@ -51,6 +52,8 @@ def main():
     print(f"  {sum(ok for ok, _ in pages)} read OK, {sum(1 for ok, _ in pages if not ok)} failed")
     for reason, n in Counter(err for ok, err in pages if not ok).most_common(8):
         print(f"    {n} x {reason}")
+
+    print_pages(db, device, cutoff)
 
     reading_cutoff = (datetime.now(timezone.utc) - timedelta(hours=settings.extraction_cache_hours)).isoformat()
     rows = db.execute(
@@ -93,6 +96,37 @@ def main():
         print(f"  - {short(p.get('title'))}\n      price {price} | {specs}"
               f"\n      {verdict}\n      {p.get('source_url')}")
     print(f"\n  {len(out['candidates'])} of {len(products)} would be kept now.")
+
+
+VERDICTS = {
+    "product": "PRODUCT",
+    "listing": "listing page (product links followed)",
+    "wrong_type": "WRONG KIND of product (the model's verdict)",
+    "other": "not a product page (the model's verdict)",
+}
+
+
+def print_pages(db, device, cutoff):
+    """Every page downloaded in the last 24 hours and what happened to it: couldn't download, skipped before
+    the model, or the model's verdict. Pages from other searches in that time are listed too."""
+    dev = get_device(device)
+    readings = dict(db.execute("SELECT url, kind FROM extraction_cache WHERE device_type = ?",
+                               (extractor.cache_key(device),)).fetchall())
+    rows = db.execute("SELECT url, ok, text, error, links FROM page_cache WHERE fetched_at >= ? ORDER BY fetched_at",
+                      (cutoff,)).fetchall()
+    print(f"\n== Every page downloaded in the last 24 hours ({len(rows)}), and what happened to it")
+    for url, ok, text, error, links in rows:
+        if not ok:
+            verdict = f"COULD NOT DOWNLOAD: {short(error, 70)}"
+        elif url in readings:
+            verdict = VERDICTS.get(readings[url] or "other", readings[url])
+        else:
+            page = {"url": url, "title": "", "text": text or "", "links": json.loads(links) if links else {}}
+            skip = triage.triage(dev, page)
+            verdict = {"not_product": "SKIPPED before the model: no price and no power-supply words"
+                       .replace("power-supply", dev.label.lower()),
+                       "listing": "listing page (spotted without the model)"}.get(skip, "not read yet")
+        print(f"  - {verdict}\n      {url}\n      text: {short(text, 110) if ok else '-'}")
 
 
 if __name__ == "__main__":

@@ -37,6 +37,7 @@ Chinese sellers.
 | PLC | type, digital and analog inputs and outputs, output type, power supply, communication, high-speed counter, pulse outputs, expandable |
 | QR code scanner | type, codes it must read, phone screens, interface, finest code, reading distance, IP rating |
 | NVR | channels, camera resolution, bandwidth, PoE ports, HDD bays and size, compression, 4K HDMI, RAID, ONVIF, smart features, alarm I/O |
+| Power supply | output voltage, current, power, input type, your input voltage, mounting, efficiency, IP rating, max ambient temperature, certifications, PFC, DC OK, fanless |
 
 Every device also has budget, currency, quantity and free-text notes. Adding a device type is one Python file
 in `backend/app/devices/` (see [Adding a device type](#adding-a-device-type)).

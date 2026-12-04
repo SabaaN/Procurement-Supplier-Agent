@@ -232,12 +232,41 @@ def call(primary: str, schema: type[BaseModel], messages, client_for=None, tempe
             log.info("Groq per-minute limit on %s; resting it %.0fs", model, seconds or settings.extract_retry_wait)
 
 
+def _rescued(error: Exception, schema: type[BaseModel]):
+    """Groq sometimes rejects a good answer: the model wrote the JSON as plain text instead of calling the
+    tool ('tool_use_failed' / 'output_parse_failed'). Groq sends that text back as failed_generation; when
+    it is valid JSON for the schema, use it. None when there is nothing usable (e.g. the model wrote prose)."""
+    body = getattr(error, "body", None)
+    detail = body.get("error", body) if isinstance(body, dict) else None
+    if not isinstance(detail, dict) or detail.get("code") not in ("tool_use_failed", "output_parse_failed"):
+        return None
+    text = str(detail.get("failed_generation") or "")
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        data = json.loads(text[start:end + 1])
+        if isinstance(data.get("arguments"), dict):  # {"name": "...", "arguments": {...}}
+            data = data["arguments"]
+        return schema.model_validate(data)
+    except (ValueError, AttributeError):
+        return None
+
+
 def structured_invoke(llm, schema: type[BaseModel], messages, usage: dict | None = None):
-    """llm.with_structured_output(schema).invoke(messages), tolerating a prefixed tool name.
+    """llm.with_structured_output(schema).invoke(messages), tolerating a prefixed tool name, and an answer
+    Groq rejected only because the JSON came back as text (see _rescued).
 
     usage, if given, is filled with Groq's token counts (total_tokens...) when the answer has them.
     Raises the original parsing error (or a ValidationError) if the answer really is unusable."""
-    out = llm.with_structured_output(schema, include_raw=True).invoke(messages)
+    try:
+        out = llm.with_structured_output(schema, include_raw=True).invoke(messages)
+    except Exception as e:
+        rescued = _rescued(e, schema)
+        if rescued is None:
+            raise
+        log.info("Used the %s answer Groq rejected as text", schema.__name__)
+        return rescued
     if not isinstance(out, dict):  # a client that ignores include_raw (e.g. a test fake)
         return out
     if usage is not None:

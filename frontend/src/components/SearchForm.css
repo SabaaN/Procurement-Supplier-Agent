@@ -248,3 +248,13 @@
 .field__head label, .field__head { color:#3b2c35; }
 .form textarea { min-height:96px; }
 @media (max-width:768px) { .device { padding:.55rem .8rem; } .form__options { align-items:flex-start; flex-direction:column; } }
+
+:root[data-theme='dark'] .form::before { background:linear-gradient(90deg,#4e758b,#86aabb 58%,#c39468); }
+:root[data-theme='dark'] .form__section h2 { color:#e3ecef; }
+:root[data-theme='dark'] .devices .device { border-color:#405762; background:#1c2b33; color:#b0bdc2; }
+:root[data-theme='dark'] .devices .device:hover { border-color:#6d92a3; color:#edf4f6; }
+:root[data-theme='dark'] .devices .device--on { border-color:#698d9d; background:#2c4652; color:#e6f0f3; box-shadow:inset 0 0 0 1px rgb(128 166 183 / .16); }
+:root[data-theme='dark'] .devices .device--off { background:#202d33; }
+:root[data-theme='dark'] .form__options { border-color:#3a505a; background:#1b2a31; }
+:root[data-theme='dark'] .form__actions { border-color:#344852; background:#17252c; }
+:root[data-theme='dark'] .field__head label, :root[data-theme='dark'] .field__head { color:#e0e9ec; }

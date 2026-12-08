@@ -38,6 +38,7 @@ Chinese sellers.
 | QR code scanner | type, codes it must read, phone screens, interface, finest code, reading distance, IP rating |
 | NVR | channels, camera resolution, bandwidth, PoE ports, HDD bays and size, compression, 4K HDMI, RAID, ONVIF, smart features, alarm I/O |
 | Power supply | output voltage, current, power, input type, your input voltage, mounting, efficiency, IP rating |
+| Network switch | Ethernet ports, port speed, PoE ports, PoE budget, SFP (fibre) ports, management, mounting, industrial grade, dual power input, ring redundancy |
 
 Every device also has budget, currency, quantity and free-text notes. Adding a device type is one Python file
 in `backend/app/devices/` (see [Adding a device type](#adding-a-device-type)).

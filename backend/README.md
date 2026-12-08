@@ -97,6 +97,14 @@ watts, the third is worked out), input (single-phase AC, three-phase AC or DC), 
 its input range, e.g. 230 or 400), mounting, efficiency and IP rating. The brand is read and shown but is not a
 search requirement.
 
+**Network switch**: Ethernet switches: unmanaged, smart and managed, PoE switches for cameras, industrial DIN-rail,
+rack and desktop. Routers, Wi-Fi access points, media converters, PoE injectors, KVM and electrical switches are
+skipped as "wrong kind of product". Specs: Ethernet ports (RJ45, minimum; "16 PoE + 2 uplink" counts 18), port
+speed (this speed or faster; a 10G fibre uplink doesn't make the RJ45 ports 10G), PoE ports, PoE budget (W) and
+SFP (fibre) ports (minimums), management (this level or more: unmanaged, smart / web-managed, managed L2, managed
+L3), mounting, industrial grade (rated to -20 °C or colder, or sold as industrial), dual power input and ring
+redundancy (ERPS, MRP...). The brand is read and shown but is not a search requirement.
+
 Encoder specs: encoder type, resolution (PPR for incremental, single-turn bits for absolute), multi-turn,
 output / interface, shaft type, shaft or bore diameter, housing diameter (a maximum: the space it must fit),
 your supply voltage (kept when it falls inside the encoder's range), max speed and IP rating.

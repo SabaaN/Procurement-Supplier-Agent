@@ -75,6 +75,14 @@ def test_power(text, w):
     assert watts(text) == w
 
 
+@pytest.mark.parametrize("text, want", [("Enclosed", "Enclosed / panel"), ("open frame", "Open frame"),
+                                        ("DIN rail TS35", "DIN rail"), ("plug-in adapter", "Adapter / desktop"),
+                                        ("19 inch rack", "Rack"), ("metal case, screw terminals", "Enclosed / panel")])
+def test_mounting(text, want):
+    """Regression: every mounting used to come out as DIN rail."""
+    assert normalize_power_supply({"mounting": text})[0]["mounting"] == want
+
+
 @pytest.mark.parametrize("text, want", [
     ("85-264 VAC, 120-370 VDC", ("Single-phase AC", 85, 264)), ("100~240VAC", ("Single-phase AC", 100, 240)),
     ("AC 90-264V", ("Single-phase AC", 90, 264)), ("230 VAC", ("Single-phase AC", 230, 230)),

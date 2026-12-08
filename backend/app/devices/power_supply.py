@@ -6,7 +6,7 @@ from pydantic import BaseModel, PositiveFloat, PositiveInt
 
 from .base import SHARED_FIELDS, DeviceDefinition, FieldDef, ProductBase, Req, SharedCriteria
 from .compare import at_least, equals, same_number, within_range
-from .parse import ip_rating, pick, pick_all
+from .parse import ip_rating, pick_all, pick_re
 
 InputType = Literal["Single-phase AC", "Three-phase AC", "DC input"]
 Mounting = Literal["DIN rail", "Enclosed / panel", "Open frame", "Adapter / desktop", "Rack"]
@@ -217,7 +217,7 @@ def normalize_power_supply(raw: dict) -> tuple[dict, list[str]]:
         "input_type": kind,
         "input_min_v": lo,
         "input_max_v": hi,
-        "mounting": pick(raw.get("mounting"), _MOUNTING) or pick(title, _MOUNTING[:4]),
+        "mounting": pick_re(raw.get("mounting"), _MOUNTING) or pick_re(title, _MOUNTING[:4]),
         "efficiency_pct": percent(raw.get("efficiency")),
         "ip_rating": ip_rating(raw.get("ip_rating")),
         "brand": brand[0] if brand else None,

@@ -12,6 +12,13 @@ def pick(value, rules):
     return next((canon for needles, canon in rules if any(n in s for n in needles)), None)
 
 
+def pick_re(value, patterns):
+    """The first canonical value whose regex matches the text (patterns are ordered), else None.
+    Like pick, but with regex patterns instead of plain words."""
+    s = str(value or "").lower()
+    return next((canon for pattern, canon in patterns if re.search(pattern, s)), None)
+
+
 def pick_all(items, patterns) -> list:
     """Every canonical value whose regex matches any of the texts, in rule order, no duplicates."""
     found = []

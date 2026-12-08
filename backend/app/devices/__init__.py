@@ -4,11 +4,12 @@ from .camera import CAMERA
 from .encoder import ENCODER
 from .photoelectric import PHOTOELECTRIC
 from .plc import PLC
+from .network_switch import NETWORK_SWITCH
 from .nvr import NVR
 from .power_supply import POWER_SUPPLY
 from .qr_scanner import QR_SCANNER
 
-DEVICES: dict[str, DeviceDefinition] = {d.key: d for d in (CAMERA, ENCODER, PHOTOELECTRIC, PLC, QR_SCANNER, NVR, POWER_SUPPLY)}
+DEVICES: dict[str, DeviceDefinition] = {d.key: d for d in (CAMERA, ENCODER, PHOTOELECTRIC, PLC, QR_SCANNER, NVR, POWER_SUPPLY, NETWORK_SWITCH)}
 
 # Shown in the dropdown but not selectable yet.
 COMING_SOON: dict[str, str] = {}

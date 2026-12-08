@@ -1,0 +1,175 @@
+.dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(5 8 14 / 0.55);
+  backdrop-filter: blur(3px);
+  animation: dialog-fade 0.2s ease;
+}
+
+.dialog {
+  position: fixed;
+  z-index: 61;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: var(--space-4);
+  width: min(680px, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-6));
+  overflow-y: auto;
+  padding: var(--card-pad, var(--space-6));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-float, 0 12px 40px -8px rgb(0 0 0 / 0.5));
+  transform: translate(-50%, -50%);
+  animation: dialog-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dialog__head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: 400;
+}
+
+.dialog__lede {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  font-size: var(--text-sm);
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.quote__label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.quote__to {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.quote__others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.quote__others legend {
+  margin-bottom: var(--space-2);
+}
+
+.quote__details {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.quote__details summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+
+.quote__details p {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.quote__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.quote__field {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.quote__field textarea {
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.quote__note {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  font-size: var(--text-sm);
+}
+
+/* in the results: the button, or when it was asked */
+.quote__cell {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-width: 8rem;
+}
+
+.quote__done {
+  color: var(--ok);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.quote__again {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.quote__again:hover {
+  text-decoration: underline;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 12px));
+  }
+}
+
+@keyframes dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .dialog__backdrop {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .quote__grid {
+    grid-template-columns: 1fr;
+  }
+}

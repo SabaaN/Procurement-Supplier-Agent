@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { formatDuration } from '../duration'
 import { exportUrl } from '../api'
+import { loadRequested, markRequested, requestedAt } from '../quote'
+import QuoteDialog from './QuoteDialog'
 import { SORT_OPTIONS, sortProducts } from '../results'
 import ResultRow from './ResultRow'
 import './ResultsTable.css'
@@ -18,6 +20,8 @@ export default function ResultsTable({ search, results }) {
   const { products, loading, error } = results
   const took = formatDuration(results.duration)
   const [sort, setSort] = useState({ key: 'rank', dir: 'asc' })
+  const [quoteFor, setQuoteFor] = useState(null) // the product whose quote request is open
+  const [requested, setRequested] = useState(loadRequested)
 
   const shown = useMemo(() => sortProducts(products, sort), [products, sort])
   const currency = search.criteria.currency
@@ -118,6 +122,7 @@ export default function ResultsTable({ search, results }) {
                   <th>Datasheet</th>
                   {showShipping && <th>Shipping time</th>}
                   <th>Vendor</th>
+                  <th>Quote</th>
                 </tr>
               </thead>
               <tbody>
@@ -129,10 +134,21 @@ export default function ResultsTable({ search, results }) {
                     showShipping={showShipping}
                     currency={currency}
                     quantity={quantity}
+                    requestedAt={requestedAt(requested, p)}
+                    onQuote={() => setQuoteFor(p)}
                   />
                 ))}
               </tbody>
             </table>
+            {quoteFor && (
+              <QuoteDialog
+                product={quoteFor}
+                products={products}
+                search={search}
+                onClose={() => setQuoteFor(null)}
+                onSent={(asked) => setRequested(markRequested(asked))}
+              />
+            )}
           </div>
 
           {/* {converted && (

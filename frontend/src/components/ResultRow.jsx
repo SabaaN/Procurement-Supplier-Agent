@@ -58,7 +58,7 @@ function Meter({ value, tone }) {
   )
 }
 
-export default function ResultRow({ product: p, searchId, showShipping, currency, quantity }) {
+export default function ResultRow({ product: p, searchId, showShipping, currency, quantity, requestedAt, onQuote }) {
   const link = safeUrl(p.product_link || p.source_url)
   const mailto = mailtoUrl(p.email)
   const tel = telUrl(p.contact_no)
@@ -159,6 +159,23 @@ export default function ResultRow({ product: p, searchId, showShipping, currency
 
       <td className="cell cell--vendor" data-label="Vendor">
         {p.vendor ? p.vendor : <span className="muted">Unknown</span>}
+      </td>
+
+      <td className="cell cell--quote" data-label="Quote">
+        <div className="quote__cell">
+          {requestedAt ? (
+            <>
+              <span className="quote__done">Requested {shortDate(requestedAt)}</span>
+              <button type="button" className="quote__again" onClick={onQuote}>
+                Ask again
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn--small" onClick={onQuote} aria-label={`Request a quote: ${p.title}`}>
+              Request quote
+            </button>
+          )}
+        </div>
       </td>
     </tr>
   )

@@ -250,3 +250,10 @@ input[type='number']:focus, input[type='text']:focus, input[type='search']:focus
   }
   body::before, body::after { animation: none !important; }
 }
+
+/* a compact button inside table cells */
+.btn--small {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}

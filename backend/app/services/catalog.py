@@ -65,7 +65,7 @@ _SCHEMAS = [
 COMPUTED = {
     "requirements_met", "requirements_missed", "requirements_close", "close_notes", "match_score",
     "score_breakdown", "price_buyer", "fx_rate", "total_cost", "near_miss", "misses", "id", "rank",
-    "shortlisted", "from_catalog", "checked_at", "price_change", "price_history",
+    "shortlisted", "from_catalog", "checked_at", "price_change", "price_history", "brand_preferred",
 }
 _TRACKING = re.compile(r"^(utm_|fbclid$|gclid$|msclkid$|yclid$|spm$|scm$|_ga$|mc_|ref$|ref_|srsltid$)", re.I)
 

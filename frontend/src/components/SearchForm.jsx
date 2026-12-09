@@ -27,6 +27,7 @@ export default function SearchForm({ onStarted }) {
   const [levels, setLevels] = useState({})
   const [flexibleBudget, setFlexibleBudget] = useState(false)
   const [sellerCountry, setSellerCountry] = useState('')
+  const [preferredBrand, setPreferredBrand] = useState('') // each device has its own brands: reset on change
   const [freshSearch, setFreshSearch] = useState(false)
   const [currency, setCurrency] = useState('PKR')
   const [notes, setNotes] = useState('')
@@ -51,6 +52,7 @@ export default function SearchForm({ onStarted }) {
     let cancelled = false
     setForm(null)
     setValues({})
+    setPreferredBrand('')
     setLevels({})
     setFlexibleBudget(false)
     setErrors({})
@@ -82,6 +84,7 @@ export default function SearchForm({ onStarted }) {
         notes,
         flexibleBudget,
         sellerCountry,
+        preferredBrand,
         freshSearch,
       })
       const { id } = await createSearch(device, criteria)
@@ -100,7 +103,9 @@ export default function SearchForm({ onStarted }) {
   }
 
   const specFields = form ? form.fields.filter((f) => f.has_required_toggle) : []
-  const budgetFields = form ? form.fields.filter((f) => !f.has_required_toggle) : []
+  // the preferred brand is shown with the search options, not with the budget
+  const brandField = form ? form.fields.find((f) => f.name === 'preferred_brand') : null
+  const budgetFields = form ? form.fields.filter((f) => !f.has_required_toggle && f.name !== 'preferred_brand') : []
   const rowProps = (f) => ({
     field: f,
     value: values[f.name],
@@ -147,14 +152,29 @@ export default function SearchForm({ onStarted }) {
               ))}
             </select>
           </label>
+          {brandField && (
+            <label className="form__country">
+              Preferred brand
+              <select value={preferredBrand} onChange={(e) => setPreferredBrand(e.target.value)}>
+                <option value="">Any brand</option>
+                {brandField.options.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="switch">
             <input type="checkbox" checked={freshSearch} onChange={(e) => setFreshSearch(e.target.checked)} />
             <span className="switch__track" aria-hidden="true" />
             Search the web again
           </label>
         </div>
-        {(sellerCountry || freshSearch) && (
+        {(sellerCountry || preferredBrand || freshSearch) && (
           <p className="field__help form__optionhelp">
+            {preferredBrand &&
+              `${preferredBrand} products are searched for and shown first; other brands still appear. `}
             {sellerCountry && `${COUNTRY_HELP[sellerCountry]} Prices are still shown in your currency. `}
             {freshSearch &&
               'Skips the products found in recent searches and reads the web from scratch: slower, and uses tokens.'}

@@ -257,6 +257,7 @@ POWER_SUPPLY = DeviceDefinition(
     checks=POWER_SUPPLY_CHECKS,
     units=POWER_SUPPLY_UNITS,
     search_term="industrial power supply",
+    brands=get_args(Brand),
     page_words=("power supply", "smps", "switching", "din rail", "vdc", "output voltage", "watt", "psu"),
     search_hint=(
         "The buyer wants an industrial switching power supply (SMPS) for a control panel or machine, from makers "

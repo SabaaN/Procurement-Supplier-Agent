@@ -285,6 +285,7 @@ NVR = DeviceDefinition(
     checks=NVR_CHECKS,
     units=NVR_UNITS,
     search_term="NVR",
+    brands=get_args(Brand),
     page_words=("nvr", "network video recorder", "recorder", "channel", "poe", "h.265", "hdd", "ip camera"),
     search_hint=(
         "The buyer wants an NVR (network video recorder) for IP cameras, from makers such as Hikvision, Dahua, "

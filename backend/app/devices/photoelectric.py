@@ -216,6 +216,7 @@ PHOTOELECTRIC = DeviceDefinition(
     checks=PHOTOELECTRIC_CHECKS,
     units=PHOTOELECTRIC_UNITS,
     search_term="photoelectric sensor",
+    brands=("Omron", "Sick", "Keyence", "Autonics", "Banner", "Pepperl+Fuchs", "Panasonic", "Balluff", "ifm", "Leuze", "Schneider Electric", "Turck"),
     page_words=("photoelectric", "photo-electric", "photo electric", "photo sensor", "photosensor",
                 "through-beam", "through beam", "retro-reflective", "retroreflective", "diffuse",
                 "background suppression", "sensing distance", "sensing range", "light-on", "dark-on", "reflector"),

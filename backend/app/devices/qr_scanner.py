@@ -182,6 +182,7 @@ QR_SCANNER = DeviceDefinition(
     checks=QR_CHECKS,
     units=QR_UNITS,
     search_term="QR code scanner",
+    brands=("Honeywell", "Zebra", "Datalogic", "Newland", "Cognex", "Keyence", "Hikrobot", "Opticon", "Netum"),
     page_words=("qr", "barcode", "bar code", "scanner", "code reader", "2d imager", "symbolog", "data matrix",
                 "pdf417"),
     search_hint=(

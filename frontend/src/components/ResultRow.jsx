@@ -81,6 +81,7 @@ export default function ResultRow({ product: p, searchId, showShipping, currency
         ) : (
           <span className="product__title">{p.title}</span>
         )}
+        {p.brand_preferred && <span className="product__brand">Preferred brand</span>}
         {p.near_miss && misses.length > 0 && (
           <div className="nearmiss">Not an exact match: {misses.join('; ')}</div>
         )}

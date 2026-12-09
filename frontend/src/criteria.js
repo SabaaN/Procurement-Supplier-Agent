@@ -10,6 +10,7 @@ export function buildCriteria({
   notes,
   flexibleBudget = false,
   sellerCountry = '',
+  preferredBrand = '',
   freshSearch = false,
 }) {
   const criteria = { currency }
@@ -31,6 +32,7 @@ export function buildCriteria({
   }
   if (flexibleBudget && criteria.budget_max !== undefined) criteria.flexible_budget = true
   if (sellerCountry) criteria.seller_country = sellerCountry
+  if (preferredBrand) criteria.preferred_brand = preferredBrand
   if (freshSearch) criteria.fresh_search = true
   return criteria
 }
@@ -95,6 +97,7 @@ export function summarizeCriteria(criteria, fields) {
   if (quantity !== undefined) chips.push({ text: `Qty ${number(quantity)}`, required: false })
   const country = criteria.seller_country || (criteria.pakistan_only ? 'Pakistan' : null)
   if (country) chips.push({ text: `Sellers in ${country} only`, required: true })
+  if (criteria.preferred_brand) chips.push({ text: `Prefers ${criteria.preferred_brand}`, required: false })
   if (criteria.fresh_search) chips.push({ text: 'Fresh web search', required: false })
   return chips
 }

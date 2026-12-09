@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from ..config import settings
 from ..devices import get_device
-from . import llm, seller_country
+from . import brands, llm, seller_country
 
 log = logging.getLogger(__name__)
 
@@ -138,6 +138,10 @@ def _prompt(device, items: list[dict], criteria: dict, attempt: int, previous) -
     ]
     if criteria.get("notes"):
         parts.append(f"Buyer notes: {criteria['notes']}")
+    if criteria.get("preferred_brand"):
+        brand = criteria["preferred_brand"]
+        parts.append(f"The buyer prefers {brand}, but other brands are welcome: name {brand} in exactly one query "
+                     f"and keep every other query free of brand names.")
     only = seller_country.wanted(criteria)
     if only:
         parts.append(COUNTRY_PROMPT.get(only, f"Only sellers in {only}: every query must find sellers there."))
@@ -187,11 +191,14 @@ def plan(device_key: str, criteria: dict, attempt: int, previous=()) -> tuple[li
     """Returns (queries, source) where source is 'llm' or 'fallback: <why>'."""
     device = get_device(device_key)
     items = spec_items(device, criteria)
+    brand = (criteria or {}).get("preferred_brand")
     try:
-        queries = _clean(_llm_queries(device, items, criteria, attempt, previous), previous)
+        # one query names the preferred brand, whatever the model wrote; the others don't
+        queries = _clean(brands.brand_mix(_llm_queries(device, items, criteria, attempt, previous), brand), previous)
         if not queries:
             raise ValueError("model returned no new queries")
         return queries, "llm"
     except Exception as e:  # any Groq failure: missing key, rate limit, bad model name, bad output
         log.warning("Query planner fell back to templates: %s: %s", type(e).__name__, e)
-        return _clean(fallback_queries(device, items, attempt, criteria), previous), f"fallback: {type(e).__name__}"
+        queries = brands.brand_mix(fallback_queries(device, items, attempt, criteria), brand)
+        return _clean(queries, previous), f"fallback: {type(e).__name__}"

@@ -345,3 +345,16 @@ a.product__title:hover {
 :root[data-theme='dark'] .score__num { color:#b1d0dc; }
 :root[data-theme='dark'] .meter { background:#40535c; }
 :root[data-theme='dark'] .banner--warn { background:#253740; border-color:#465862; }
+
+/* the buyer's preferred brand: a quiet tag under the title */
+.product__brand {
+  display: inline-block;
+  margin: var(--space-1) 0 0 var(--space-2);
+  vertical-align: 2px;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}

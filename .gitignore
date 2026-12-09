@@ -4,4 +4,6 @@ __pycache__/
 .pytest_cache/
 *.db
 notes.txt
-#switches
+#model name field for all devices idk (like it would get the vendor of the model that user writes in that name field im not sure about this one man idk)
+#pay as you go documentation for api pricing
+#project documentation

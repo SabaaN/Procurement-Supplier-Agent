@@ -259,6 +259,7 @@ NETWORK_SWITCH = DeviceDefinition(
     checks=SWITCH_CHECKS,
     units=SWITCH_UNITS,
     search_term="network switch",
+    brands=get_args(Brand),
     page_words=("switch", "ethernet", "port", "poe", "sfp", "gigabit", "rj45", "managed"),
     search_hint=(
         "The buyer wants an Ethernet network switch (e.g. a PoE switch for IP cameras, or an industrial DIN-rail "

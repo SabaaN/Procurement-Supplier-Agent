@@ -246,6 +246,7 @@ PLC = DeviceDefinition(
     checks=PLC_CHECKS,
     units=PLC_UNITS,
     search_term="PLC",
+    brands=get_args(Brand),
     page_words=("plc", "programmable logic", "programmable controller", "digital input", "digital output",
                 "di/do", "i/o", "ladder", "cpu"),
     search_hint=(

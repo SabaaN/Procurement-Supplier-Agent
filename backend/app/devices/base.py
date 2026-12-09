@@ -39,6 +39,8 @@ class SharedCriteria(BaseModel):
     flexible_budget: bool = False  # keep products a little over budget_max (BUDGET_TOLERANCE), flagged
     # only sellers in this country: searches aim there (before the currency) and others are dropped
     seller_country: Literal["Pakistan", "China"] | None = None
+    # a brand to favour: its products come first and one search names it; other brands still appear
+    preferred_brand: str | None = Field(None, max_length=60)
     pakistan_only: bool = False  # older form of seller_country="Pakistan", still accepted
     fresh_search: bool = False  # skip the products already found and search the web again
     notes: str = ""  # free text; the only input an LLM has to interpret
@@ -88,6 +90,7 @@ class ProductBase(BaseModel):
     vendor_evidence: list[str] = []  # the clues it rests on, e.g. ["address on page", "phone +86"]
     # product memory (services/catalog.py)
     from_catalog: bool = False  # found by an earlier search, not read again this time
+    brand_preferred: bool = False  # the buyer's preferred brand (services/brands.py)
     checked_at: datetime | None = None  # when its page was last read
     price_change: dict | None = None  # {"from", "currency", "since", "pct"}: the price before this one
     price_history: list[dict] = []  # the last few prices: [{"price", "currency", "seen_at"}]
@@ -143,6 +146,8 @@ class DeviceDefinition:
     # Words that show a page is about this device. A page with none of them and no price is skipped
     # without a model call (see services/triage.py). Lower case; leave empty to never skip this way.
     page_words: tuple[str, ...] = ()
+    # Brands offered in the "Preferred brand" dropdown (services/brands.py). Empty: no dropdown.
+    brands: tuple[str, ...] = ()
     normalize: Callable[[dict], tuple[dict, list[str]]] | None = None
     # Requirement checks: criteria field -> (spec field or tuple of fields, comparison, label), see compare.py.
     checks: dict = field(default_factory=dict)

@@ -16,7 +16,7 @@ from .checks import check_product
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from ..config import settings
 from ..services import (
-    cache, catalog, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, seller_country, triage, vendor, web_search,
+    brands, cache, catalog, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, seller_country, triage, vendor, web_search,
 )
 from . import scoring
 
@@ -57,11 +57,13 @@ def finalize(state: SearchState) -> dict:
     def sort_key(p):
         cost = p.get("price_buyer") if p.get("price_buyer") is not None else p.get("price")
         # exact matches first, then close (flexible) matches, then closest-but-failing (fewest misses
-        # first); the score orders products within each group
-        return (len(p.get("misses", [])), bool(p.get("requirements_close")),
+        # first); within each group the preferred brand comes first, then the score decides
+        return (len(p.get("misses", [])), bool(p.get("requirements_close")), not p.get("brand_preferred"),
                 -(p.get("match_score") or 0), cost if cost is not None else float("inf"))
 
-    ranked = sorted(state.get("candidates", []), key=sort_key)
+    brand = (state.get("criteria") or {}).get("preferred_brand")
+    candidates = [{**p, "brand_preferred": brands.matches(p, brand)} for p in state.get("candidates", [])]
+    ranked = sorted(candidates, key=sort_key)
     if ranked and state.get("device_type"):
         try:  # price history and supplier counts: helpful, never worth failing a search over
             ranked = catalog.with_price_changes(ranked)

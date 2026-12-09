@@ -206,6 +206,7 @@ CAMERA = DeviceDefinition(
     checks=CAMERA_CHECKS,
     units=CAMERA_UNITS,
     search_term="camera",
+    brands=("Hikvision", "Dahua", "Uniview", "Hikrobot", "Basler", "Daheng Imaging", "Teledyne FLIR", "Allied Vision", "IDS", "Baumer", "Cognex", "Keyence", "Sony", "Axis"),
     page_words=("camera", "megapixel", "fps", "frame rate", "image sensor", "cmos", "ccd", "lens", "gige",
                 "usb3", "webcam", "camcorder"),
     search_hint=(

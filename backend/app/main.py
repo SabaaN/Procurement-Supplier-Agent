@@ -217,7 +217,7 @@ CORE_COLUMNS = [
     ("rank", "rank"), ("title", "title"),
     ("company_name", "Company name"), ("email", "Email"), ("contact_no", "Contact no"),
     ("product_link", "Product link"), ("datasheet_url", "Datasheet (PDF)"), ("shipping_time", "Shipping time"),
-    ("vendor", "Vendor"), ("pakistan_evidence", "Seller in Pakistan"),
+    ("vendor", "Vendor"), ("brand_preferred", "Preferred brand"), ("pakistan_evidence", "Seller in Pakistan"),
     ("supplier", "supplier"), ("part_number", "part_number"), ("price", "price"), ("currency", "currency"),
     ("price_buyer", "price_buyer"), ("total_cost", "total_cost"), ("match_score", "match_score"),
     ("requirements_met", "requirements_met"), ("requirements_close", "requirements_close"),
@@ -264,6 +264,7 @@ def export_csv(search_id: str, shortlist_only: bool = Query(False)):
         if "product_link" not in p:  # saved before contact columns existed: fill what we can
             p = {**enrich(p, None), **{k: v for k, v in p.items() if v is not None}}
         p = {**p, "price_change": _change_text(p.get("price_change")),
+             "brand_preferred": "Yes" if p.get("brand_preferred") else None,
              "checked_at": str(p["checked_at"])[:10] if p.get("from_catalog") and p.get("checked_at") else None}
         writer.writerow([_cell(p.get(key)) for key, _ in columns])
     return Response(

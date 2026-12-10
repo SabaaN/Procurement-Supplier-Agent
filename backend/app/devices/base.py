@@ -43,7 +43,15 @@ class SharedCriteria(BaseModel):
     preferred_brand: str | None = Field(None, max_length=60)
     pakistan_only: bool = False  # older form of seller_country="Pakistan", still accepted
     fresh_search: bool = False  # skip the products already found and search the web again
+    # Quick: one attempt, saved products first. Detailed: fresh web search, more pages, retries (config.py)
+    search_mode: Literal["quick", "detailed"] | None = None  # None: DEFAULT_SEARCH_MODE
     notes: str = ""  # free text; the only input an LLM has to interpret
+
+    @model_validator(mode="after")
+    def _detailed_is_fresh(self):
+        if self.search_mode == "detailed":
+            self.fresh_search = True  # Detailed always reads the web again for current prices
+        return self
 
     @model_validator(mode="after")
     def _seller_country(self):

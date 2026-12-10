@@ -108,7 +108,7 @@ def test_a_china_only_search(monkeypatch):
     countries = []
     real_search = web_search.search_web
     monkeypatch.setattr(web_search, "search_web",
-                        lambda q, max_results=None, country=None: (countries.append(country), real_search(q))[1])
+                        lambda q, max_results=None, country=None, depth="basic": (countries.append(country), real_search(q))[1])
 
     def fetch(url, client=None):
         chinese = url.endswith("/0") or url.endswith("/2")

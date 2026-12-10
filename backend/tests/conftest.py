@@ -1,5 +1,6 @@
 """Shared fixtures. Every test runs with Groq, Tavily, page fetching and extraction faked, and a temp cache DB."""
 import pytest
+from app import config
 from app.devices import get_device
 from app.services import cache, catalog, extractor, fx, llm, page_fetcher, query_planner, web_search
 
@@ -14,12 +15,15 @@ def fake_services(monkeypatch, tmp_path):
     # each test's searches stand alone: none is answered from products an earlier search saved
     # (test_catalog turns this on)
     monkeypatch.setattr(catalog, "ENABLED", False)
+    # searches that name no mode run as Detailed, the full pipeline these tests were written for
+    # (test_search_modes checks Quick)
+    monkeypatch.setattr(config, "DEFAULT_MODE", "detailed")
     def fake_plan(device_key, criteria, attempt, previous=()):
         # 1 query on the first attempt, 2 on later ones (broader)
         n = 1 if attempt == 1 else 2
         return [f"query-{attempt}-{i}" for i in range(n)], "llm"
 
-    def fake_search(query, max_results=None, country=None):
+    def fake_search(query, max_results=None, country=None, depth="basic"):
         # 3 unique pages per query
         return [
             {"url": f"https://example.com/{query}/{i}", "title": f"{query} #{i}", "snippet": "", "score": 1.0}

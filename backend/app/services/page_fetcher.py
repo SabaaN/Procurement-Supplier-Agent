@@ -13,7 +13,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 from bs4 import BeautifulSoup
 
-from ..config import settings
+from ..config import PAGE_TEXT_LIMIT, settings
 from . import contacts, prices, shipping, vendor
 
 log = logging.getLogger(__name__)
@@ -89,7 +89,7 @@ def _trafilatura():
 
 def clean_html(html: str) -> str:
     """HTML -> plain text. trafilatura for the main content, plus spec tables it dropped."""
-    limit = settings.max_page_chars
+    limit = PAGE_TEXT_LIMIT  # long enough for Detailed search; each mode trims it before reading
     text = None
     lib = _trafilatura()
     if lib is not None:

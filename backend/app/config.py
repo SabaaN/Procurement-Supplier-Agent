@@ -90,3 +90,68 @@ class Settings:
     db_path: Path = BACKEND_DIR / "data" / "app.db"
 
 settings = Settings()
+
+
+def _env_int(name: str, default: int) -> int:
+    return int(os.getenv(name, str(default)))
+
+
+@dataclass(frozen=True)
+class SearchMode:
+    """The limits of one kind of search. The buyer picks Quick or Detailed on the form."""
+    name: str
+    min_results: int  # products every search should show (closest matches fill the gap)
+    max_attempts: int  # attempts that look for min_results full matches
+    max_attempts_for_min: int  # extra, broader attempts only while fewer than min_results can be shown
+    min_queries: int  # web searches per attempt (1 Tavily credit each, 2 when search_depth is advanced)
+    max_queries: int
+    max_pages: int  # pages read per attempt (one Groq call each)
+    max_followed: int  # product links followed from shop category pages, per attempt
+    page_chars: int  # page text sent to the model
+    use_saved: bool  # check products from recent searches first (often instant, no tokens)
+    search_depth: str  # Tavily: "basic" (1 credit) or "advanced" (2 credits, more relevant results)
+
+
+# Quick: one attempt, fewer pages, saved products first. For a fast price check or a common product.
+QUICK = SearchMode(
+    name="quick",
+    min_results=_env_int("QUICK_MIN_RESULTS", 3),
+    max_attempts=_env_int("QUICK_MAX_ATTEMPTS", 1),
+    max_attempts_for_min=_env_int("QUICK_MAX_ATTEMPTS_FOR_MIN", 1),
+    min_queries=_env_int("QUICK_QUERIES", 3),
+    max_queries=_env_int("QUICK_QUERIES", 3),
+    max_pages=_env_int("QUICK_MAX_PAGES", 8),
+    max_followed=_env_int("QUICK_MAX_FOLLOWED", 0),
+    page_chars=_env_int("QUICK_PAGE_CHARS", 6000),
+    use_saved=True,
+    search_depth=os.getenv("QUICK_SEARCH_DEPTH", "basic"),
+)
+
+# Detailed: always a fresh web search, more queries and pages, longer page text, retries until min_results.
+# It keeps the older setting names (MIN_RESULTS, MAX_ATTEMPTS, ...) so existing .env files still apply.
+DETAILED = SearchMode(
+    name="detailed",
+    min_results=settings.min_results,
+    max_attempts=settings.max_attempts,
+    max_attempts_for_min=settings.max_attempts_for_min,
+    min_queries=settings.min_queries,
+    max_queries=settings.max_queries,
+    max_pages=settings.max_pages_per_attempt,
+    max_followed=settings.max_followed_per_attempt,
+    page_chars=_env_int("DETAILED_PAGE_CHARS", 10000),
+    use_saved=False,
+    search_depth=os.getenv("DETAILED_SEARCH_DEPTH", "basic"),
+)
+
+MODES = {"quick": QUICK, "detailed": DETAILED}
+# used when a search names no mode (older saved searches, API callers)
+DEFAULT_MODE: str = os.getenv("DEFAULT_SEARCH_MODE", "quick")
+
+
+def search_mode(criteria: dict | None) -> SearchMode:
+    """The buyer's choice, or DEFAULT_MODE when none is given."""
+    return MODES.get((criteria or {}).get("search_mode") or DEFAULT_MODE, QUICK)
+
+
+# downloaded page text is kept long enough for the longest mode; each mode trims it before reading
+PAGE_TEXT_LIMIT = max(settings.max_page_chars, QUICK.page_chars, DETAILED.page_chars)

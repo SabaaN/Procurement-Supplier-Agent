@@ -7,7 +7,7 @@ import logging
 
 from pydantic import BaseModel, Field
 
-from ..config import settings
+from ..config import search_mode, settings
 from ..devices import get_device
 from . import brands, llm, seller_country
 
@@ -175,7 +175,7 @@ def _llm_queries(device, items, criteria, attempt, previous) -> list[str]:
     return plan.queries
 
 
-def _clean(queries: list[str], previous) -> list[str]:
+def _clean(queries: list[str], previous, cap: int | None = None) -> list[str]:
     """Trim, drop blanks and repeats (including earlier attempts), cap the count."""
     seen = {q.lower() for q in previous}
     out = []
@@ -184,7 +184,7 @@ def _clean(queries: list[str], previous) -> list[str]:
         if q and q.lower() not in seen:
             seen.add(q.lower())
             out.append(q)
-    return out[: settings.max_queries]
+    return out[: settings.max_queries if cap is None else cap]
 
 
 def _extra_queries(device, items: list[dict], attempt: int, criteria: dict | None) -> list[str]:
@@ -199,17 +199,18 @@ def _extra_queries(device, items: list[dict], attempt: int, criteria: dict | Non
 
 
 def _top_up(queries: list[str], device, items, attempt: int, criteria, previous) -> list[str]:
-    """Add template queries (not used before) until there are MIN_QUERIES, never more than MAX_QUERIES."""
-    want = min(settings.min_queries, settings.max_queries)
+    """Add template queries (not used before) until the mode's min_queries, never more than its max_queries."""
+    m = search_mode(criteria)
+    want = min(m.min_queries, m.max_queries)
     if len(queries) >= want:
-        return queries
+        return queries[: m.max_queries]
     spare = fallback_queries(device, items, attempt, criteria) + _extra_queries(device, items, attempt, criteria)
-    return _clean(queries + spare, previous)[: max(want, len(queries))]
+    return _clean(queries + spare, previous, m.max_queries)[: max(want, len(queries))]
 
 
 def plan(device_key: str, criteria: dict, attempt: int, previous=()) -> tuple[list[str], str]:
     """Returns (queries, source) where source is 'llm' or 'fallback: <why>'.
-    Always between MIN_QUERIES and MAX_QUERIES queries, unless every template was already used."""
+    Between the search mode's min_queries and max_queries, unless every template was already used."""
     device = get_device(device_key)
     items = spec_items(device, criteria)
     brand = (criteria or {}).get("preferred_brand")
@@ -224,4 +225,4 @@ def plan(device_key: str, criteria: dict, attempt: int, previous=()) -> tuple[li
         source = f"fallback: {type(e).__name__}"
     queries = _top_up(queries, device, items, attempt, criteria, previous)
     # one query names the preferred brand, whatever the model wrote; the others don't
-    return _clean(brands.brand_mix(queries, brand), previous), source
+    return _clean(brands.brand_mix(queries, brand), previous, search_mode(criteria).max_queries), source

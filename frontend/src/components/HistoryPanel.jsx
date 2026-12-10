@@ -66,6 +66,7 @@ export default function HistoryPanel({ open, onClose, onPick, currentId }) {
                   {s.specs && <span className="history__specs">{s.specs}</span>}
                   <span className="muted history__meta">
                     {when(s.created_at)}
+                    {s.criteria?.search_mode && ` · ${s.criteria.search_mode === 'detailed' ? 'Detailed' : 'Quick'}`}
                     {budget != null && ` · budget up to ${budget} ${s.criteria?.currency ?? ''}`}
                     {s.product_count != null && ` · ${s.product_count} results`}
                     {formatDuration(s.duration_seconds) && ` · took ${formatDuration(s.duration_seconds)}`}

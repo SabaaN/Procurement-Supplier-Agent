@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app import config
 from app.services import cache, catalog, web_search
 
 
@@ -14,6 +15,7 @@ from app.services import cache, catalog, web_search
 def on(monkeypatch):
     """Saved-products-first turned on (conftest turns it off so other tests' searches stand alone)."""
     monkeypatch.setattr(catalog, "ENABLED", True)
+    monkeypatch.setattr(config, "DEFAULT_MODE", "quick")  # Quick checks saved products first; Detailed never does
 
 
 def product(url, price=9000.0, currency="PKR", **kw):

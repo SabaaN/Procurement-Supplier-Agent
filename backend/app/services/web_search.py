@@ -21,13 +21,15 @@ def _client():
     return TavilyClient(settings.tavily_api_key)
 
 
-def search_web(query: str, max_results: int | None = None, country: str | None = None) -> list[dict]:
+def search_web(query: str, max_results: int | None = None, country: str | None = None,
+               depth: str = "basic") -> list[dict]:
     """One Tavily search. Each hit: url, title, snippet, score.
-    country (e.g. "pakistan") asks Tavily to prefer results from that country."""
+    country (e.g. "pakistan") asks Tavily to prefer results from that country.
+    depth: "basic" costs 1 credit, "advanced" 2 (more relevant results)."""
     kwargs = dict(
         query=query,
         max_results=max_results or settings.results_per_query,
-        search_depth="basic",
+        search_depth="advanced" if depth == "advanced" else "basic",
         exclude_domains=list(settings.skip_domains),
     )
     if country:

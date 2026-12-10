@@ -81,7 +81,7 @@ def test_tavily_is_asked_for_pakistan_and_older_versions_still_work(monkeypatch)
 
 def test_the_search_step_passes_the_flag(monkeypatch):
     countries = []
-    monkeypatch.setattr(web_search, "search_web", lambda q, max_results=None, country=None: countries.append(country) or [])
+    monkeypatch.setattr(web_search, "search_web", lambda q, max_results=None, country=None, depth="basic": countries.append(country) or [])
     nodes.search({"queries": ["a", "b"], "criteria": {"pakistan_only": True}})
     nodes.search({"queries": ["c"], "criteria": {}})
     assert countries == ["pakistan", "pakistan", None]

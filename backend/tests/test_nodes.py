@@ -57,15 +57,15 @@ def test_filter_applies_budget_and_flags_missing_price():
 def test_loop_broadens_search_when_too_few_survive():
     s = run_device_pipeline(start({"budget_max": 20000}))
     assert s["attempts"] == 2  # first pass found 3 < MIN_RESULTS, second found enough
-    assert len(s["candidates"]) >= nodes.MIN_RESULTS
+    assert len(s["candidates"]) >= nodes.mode({}).min_results
 
 
 def test_loop_stops_at_max_attempts_and_tops_up_with_closest():
     s = run_device_pipeline(start({"budget_max": 9000}))  # only one stub product ever fits
-    assert s["attempts"] == nodes.MAX_ATTEMPTS  # enough closest matches exist: no extra attempts
+    assert s["attempts"] == nodes.mode({}).max_attempts  # enough closest matches exist: no extra attempts
     exact = [p for p in s["candidates"] if not p.get("near_miss")]
-    assert len(exact) < nodes.MIN_RESULTS
-    assert len(s["candidates"]) == nodes.MIN_RESULTS  # topped up with the closest products
+    assert len(exact) < nodes.mode({}).min_results
+    assert len(s["candidates"]) == nodes.mode({}).min_results  # topped up with the closest products
 
 
 def test_finalize_sorts_by_score_then_price():

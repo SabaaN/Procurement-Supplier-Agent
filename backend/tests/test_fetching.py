@@ -3,6 +3,7 @@ import dataclasses
 import httpx
 import pytest
 
+from app import config
 from app.graph import nodes
 from app.services import cache, page_fetcher
 from app.services.page_fetcher import FetchResult, _bs4_text, clean_html, fetch_page
@@ -49,7 +50,7 @@ def test_clean_html_never_returns_script_code():
 
 
 def test_clean_html_truncates(monkeypatch):
-    monkeypatch.setattr(page_fetcher, "settings", dataclasses.replace(page_fetcher.settings, max_page_chars=100))
+    monkeypatch.setattr(page_fetcher, "PAGE_TEXT_LIMIT", 100)
     assert len(clean_html(PAGE)) <= 100
 
 
@@ -144,7 +145,7 @@ def test_fetch_clean_uses_cache_and_skips_pages_already_tried(monkeypatch):
 
 
 def test_fetch_clean_caps_pages_per_attempt(monkeypatch):
-    monkeypatch.setattr(nodes, "settings", dataclasses.replace(nodes.settings, max_pages_per_attempt=2))
+    monkeypatch.setitem(config.MODES, "detailed", dataclasses.replace(config.DETAILED, max_pages=2))
     state = {"urls": [f"https://x.test/{i}" for i in range(5)], "pages": []}
     first = nodes.fetch_clean(state)
     assert len(first["pages"]) == 2

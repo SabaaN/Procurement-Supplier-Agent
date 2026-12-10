@@ -41,7 +41,7 @@ def test_extra_attempts_while_fewer_than_five_can_be_shown():
 
 
 def test_extra_attempts_are_capped():
-    assert nodes.route_after_filter(_state(full=1, dropped=0, attempts=nodes.MAX_ATTEMPTS_FOR_MIN)) == "score"
+    assert nodes.route_after_filter(_state(full=1, dropped=0, attempts=nodes.mode({}).max_attempts_for_min)) == "score"
 
 
 def test_daily_limit_or_error_stops_at_once():

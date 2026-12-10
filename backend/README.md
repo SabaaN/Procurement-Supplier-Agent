@@ -24,11 +24,31 @@ app/graph/     state, nodes (plain functions), build.py (LangGraph wiring), prog
 tests/
 ```
 
+## Quick and Detailed search
+
+The buyer picks one on the form; Quick is the default (`DEFAULT_SEARCH_MODE`).
+
+| | Quick | Detailed |
+|---|---|---|
+| Saved products (last 7 days) | checked first; often instant | skipped: always a fresh web search |
+| Attempts | 1 | up to 3, plus 2 more if needed to show 5 products |
+| Web searches per attempt | 3 | 3 to 5 |
+| Pages read per attempt | up to 8, no followed links | up to 12, plus 12 followed product links |
+| Page text sent to the model | 6,000 characters | 10,000 characters |
+| Products shown (at least) | 3 | 5 |
+
+Quick's limits are set with `QUICK_MIN_RESULTS`, `QUICK_MAX_ATTEMPTS`, `QUICK_MAX_ATTEMPTS_FOR_MIN`, `QUICK_QUERIES`,
+`QUICK_MAX_PAGES`, `QUICK_MAX_FOLLOWED`, `QUICK_PAGE_CHARS` and `QUICK_SEARCH_DEPTH`. Detailed uses the settings
+in the table below, plus `DETAILED_PAGE_CHARS` (10000) and `DETAILED_SEARCH_DEPTH` (`basic`; `advanced` costs
+2 Tavily credits per search instead of 1).
+
 ## Tuning how wide a search is (backend/.env)
+
+These apply to Detailed search.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `MAX_PAGE_CHARS` | `8000` | Characters of page text sent to the model per page (about 1 token per 4 characters). Spec tables and the price box are kept first. |
+| `MAX_PAGE_CHARS` | `8000` | Page text kept per downloaded page (the longer of this and each mode's page length is kept; each mode then trims it). Spec tables and the price box are kept first. |
 | `EXTRACTION_CACHE_DAYS` | `7` | How long what the model read off a page is reused before reading it again. Prices in results can be up to this old; lower it if prices move fast. Downloads still refresh daily (no model call). |
 | `GROQ_REASONING_EFFORT` | `low` | For gpt-oss models: how much hidden reasoning before each answer. Those tokens count towards Groq's daily limit, and reading specs off a page needs little. `medium`/`high` for more care, empty for Groq's default. |
 | `GROQ_FALLBACK_MODEL` | `openai/gpt-oss-120b` | When a model hits Groq's daily token limit, calls move to this one (it has its own allowance). When every model is out, the search stops reading pages, keeps what it has, and says when to try again. Empty turns the backup off. |
@@ -160,7 +180,7 @@ None of this uses the model.
   `CATALOG_MAX_AGE_DAYS` days (default 7). They go through the same filter and scoring as fresh ones. When at
   least 5 match, the search finishes at once: no web search and no Groq tokens. Otherwise the web is searched
   as usual and the saved matches are added in. Results from memory say "Saved result, checked 3 days ago".
-  Tick **Search the web again** on the form to skip them, or set `CATALOG_FIRST=0` to turn this off.
+  Quick search uses them; Detailed search skips them. `CATALOG_FIRST=0` turns this off.
 - **Suppliers.** The Suppliers button lists every seller found, one per website: name, country, contacts,
   what they sell, how many products were found and how often they made it into results. Filter by name,
   device or country, and export to CSV (`/api/suppliers`, `/api/suppliers.csv`).

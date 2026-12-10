@@ -120,7 +120,7 @@ def test_a_bad_answer_is_retried_without_waiting(monkeypatch):
 def test_queries_are_searched_at_the_same_time_and_merged_in_order(monkeypatch):
     running, peak, lock = [0], [0], threading.Lock()
 
-    def slow_search(query, max_results=None, country=None):
+    def slow_search(query, max_results=None, country=None, depth="basic"):
         with lock:
             running[0] += 1
             peak[0] = max(peak[0], running[0])

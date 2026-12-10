@@ -14,7 +14,7 @@ from .state import SearchState
 from ..services import query_planner, web_search
 from .checks import check_product
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from ..config import settings
+from ..config import settings, search_mode, SearchMode
 from ..services import (
     brands, cache, catalog, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, seller_country, triage, vendor, web_search,
 )
@@ -22,9 +22,9 @@ from . import scoring
 
 log = logging.getLogger(__name__)
 
-MIN_RESULTS = settings.min_results  # every search should show at least this many products
-MAX_ATTEMPTS = settings.max_attempts  # attempts that look for full matches
-MAX_ATTEMPTS_FOR_MIN = max(settings.max_attempts_for_min, MAX_ATTEMPTS)  # extra attempts only to reach MIN_RESULTS
+def mode(state: SearchState) -> SearchMode:
+    """Quick or Detailed: how many attempts, queries and pages this search may use (config.py)."""
+    return search_mode(state.get("criteria"))
 
 
 # ---------- parent graph ----------
@@ -81,7 +81,7 @@ def recall_saved(state: SearchState) -> dict:
     """Products earlier searches already read (services/catalog.py). They are filtered and scored
     like fresh ones; when enough match, the search ends here, with no web search and no tokens."""
     c = state.get("criteria") or {}
-    if not catalog.enabled() or c.get("fresh_search"):
+    if not catalog.enabled() or c.get("fresh_search") or not mode(state).use_saved:
         return {"recalled": [], "products": []}
     try:
         saved = catalog.recall(state["device_type"])
@@ -116,10 +116,11 @@ def search(state: SearchState) -> dict:
     known = set(urls)
     errors = []
     queries = state.get("queries", [])
+    depth = mode(state).search_depth
 
     def one(q):
         try:
-            return web_search.search_web(q, country=seller_country.SEARCH_COUNTRY.get(where)), None
+            return web_search.search_web(q, country=seller_country.SEARCH_COUNTRY.get(where), depth=depth), None
         except web_search.SearchError as e:
             return [], str(e)
 
@@ -173,7 +174,7 @@ def fetch_clean(state: SearchState) -> dict:
     pages = list(state.get("pages", []))
     tried = {p["url"] for p in pages}
     titles = {h["url"]: h.get("title", "") for h in state.get("hits", [])}
-    todo = [u for u in state.get("urls", []) if u not in tried][: settings.max_pages_per_attempt]
+    todo = [u for u in state.get("urls", []) if u not in tried][: mode(state).max_pages]
     if not todo:
         emit("extract", "done", "No new pages to read")
         return {"pages": pages}
@@ -184,8 +185,8 @@ def fetch_clean(state: SearchState) -> dict:
     return {"pages": pages + new}
 
 
-def _extract_pages(device_key: str, pages: list[dict], label: str = "page",
-                   country: str | None = None) -> tuple[list, Counter, str, str | None]:
+def _extract_pages(device_key: str, pages: list[dict], label: str = "page", country: str | None = None,
+                   page_chars: int | None = None) -> tuple[list, Counter, str, str | None]:
     """Run (or reuse cached) extraction on each page.
     Returns ([(page, kind, product)], kind counts, last error, daily-limit message or None).
     Obvious non-product pages and shop listings are recognised in Python first, without a model call.
@@ -209,7 +210,7 @@ def _extract_pages(device_key: str, pages: list[dict], label: str = "page",
             continue
         else:
             try:
-                text = page_fetcher.trim_text(page["text"], settings.max_page_chars)
+                text = page_fetcher.trim_text(page["text"], page_chars or settings.max_page_chars)
                 text += prices.price_block((page.get("links") or {}).get("prices"))
                 kind, product = extractor.extract_page(device_key, page["url"], page.get("title", ""), text)
             except llm.DailyLimitReached as e:
@@ -235,7 +236,7 @@ def _extract_pages(device_key: str, pages: list[dict], label: str = "page",
     return out, counts, last_error, limited
 
 
-def _listing_links(results: list, known: set[str]) -> list[str]:
+def _listing_links(results: list, known: set[str], cap: int | None = None) -> list[str]:
     """Product links found on listing pages, a few per page, not seen before, capped per attempt."""
     links = []
     for page, kind, _ in results:
@@ -243,7 +244,7 @@ def _listing_links(results: list, known: set[str]) -> list[str]:
             continue
         fresh = [u for u in (page.get("links") or {}).get("products", []) if u not in known and u not in links]
         links += fresh[: settings.listing_links_per_page]
-    return links[: settings.max_followed_per_attempt]
+    return links[: settings.max_followed_per_attempt if cap is None else cap]
 
 
 def _kind_summary(counts: Counter, country: str | None = None) -> str:
@@ -261,14 +262,15 @@ def extract(state: SearchState) -> dict:
     pages = list(state["pages"])
     ok_pages = [p for p in pages if p["ok"]]  # skip pages that failed to download
     where = seller_country.wanted(state.get("criteria"))
-    results, counts, last_error, limited = _extract_pages(device_key, ok_pages, country=where)
+    m = mode(state)
+    results, counts, last_error, limited = _extract_pages(device_key, ok_pages, country=where, page_chars=m.page_chars)
 
     if ok_pages and not limited and counts["failed"] == len(ok_pages):  # the model never worked: stop instead of looping
         emit("extract", "failed", f"Extraction failed: {last_error}")
         return {"products": [], "error": f"Extraction failed: {last_error}"}
 
     urls = list(state.get("urls", []))
-    follow = [] if limited else _listing_links(results, set(urls) | {p["url"] for p in pages})
+    follow = [] if limited else _listing_links(results, set(urls) | {p["url"] for p in pages}, m.max_followed)
     if follow:
         emit("extract", "running", f"Following {len(follow)} product links from {counts['listing']} listing pages")
         titles = {u: "" for u in follow}
@@ -276,7 +278,7 @@ def extract(state: SearchState) -> dict:
         pages += followed
         urls += follow
         more, more_counts, _, limited = _extract_pages(device_key, [p for p in followed if p["ok"]],
-                                                       label="linked page", country=where)
+                                                       label="linked page", country=where, page_chars=m.page_chars)
         results += more
         counts.update(more_counts)
 
@@ -416,20 +418,22 @@ def showable(state: SearchState) -> int:
 def route_after_filter(state: SearchState) -> str:
     """Too few products -> plan broader queries.
 
-    Up to MAX_ATTEMPTS, the agent looks for MIN_RESULTS full matches. After that it keeps widening, up to
-    MAX_ATTEMPTS_FOR_MIN, only while fewer than MIN_RESULTS products can be shown at all (full matches
-    plus closest matches). It stops early when a step failed or Groq's daily limit stopped page reading."""
+    Up to the mode's max_attempts, the agent looks for min_results full matches. After that it keeps
+    widening, up to max_attempts_for_min, only while fewer than min_results products can be shown at all
+    (full matches plus closest matches). It stops early when a step failed or Groq's daily limit stopped
+    page reading."""
     if state.get("error") or state.get("llm_limited"):
         return "score"
+    m = mode(state)
     full, attempts = len(state.get("candidates") or []), state.get("attempts", 0)
-    if full >= MIN_RESULTS:
+    if full >= m.min_results:
         if not attempts:  # attempt 0: saved products were enough
             emit("search", "done", f"{full} matches among products found in recent searches; no web search needed")
         return "score"
-    if attempts < MAX_ATTEMPTS:
+    if attempts < m.max_attempts:
         return "plan_queries"
-    if showable(state) < MIN_RESULTS and attempts < MAX_ATTEMPTS_FOR_MIN:
-        emit("search", "running", f"Only {showable(state)} products so far: searching more widely to reach {MIN_RESULTS}")
+    if showable(state) < m.min_results and attempts < max(m.max_attempts_for_min, m.max_attempts):
+        emit("search", "running", f"Only {showable(state)} products so far: searching more widely to reach {m.min_results}")
         return "plan_queries"
     return "score"
 
@@ -448,10 +452,10 @@ def closest_matches(dropped: list[dict], n: int) -> list[dict]:
 
 def score(state: SearchState) -> dict:
     """Real scoring: preferences, relative price and data confidence (see scoring.py).
-    When fewer than MIN_RESULTS products match fully, the closest ones are added (marked near_miss) to
-    reach MIN_RESULTS; when nothing matches, up to CLOSEST_MATCHES (at least MIN_RESULTS) are shown."""
+    When fewer than the mode's min_results match fully, the closest ones are added (marked near_miss);
+    when nothing matches, up to CLOSEST_MATCHES (at least min_results) are shown."""
     candidates = list(state["candidates"])
-    need = max(0, MIN_RESULTS - len(candidates))
+    need = max(0, mode(state).min_results - len(candidates))
     if not candidates and settings.closest_matches > 0:
         need = max(need, settings.closest_matches)
     if need:

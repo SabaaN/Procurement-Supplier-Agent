@@ -19,6 +19,21 @@ const COUNTRY_HELP = {
     'Only Chinese manufacturers and suppliers: a Chinese address, a +86 phone number, a .cn website, or Made-in-China.com, Alibaba and similar marketplaces.',
 }
 
+const SEARCH_MODES = [
+  {
+    key: 'quick',
+    label: 'Quick',
+    help: 'Quick: checks products from recent searches first, then one short web search. At least 3 products.',
+    time: 'Quick searches are often instant when recent results match, otherwise under a minute or two.',
+  },
+  {
+    key: 'detailed',
+    label: 'Detailed',
+    help: 'Detailed: a fresh web search for current prices, reading more pages and more of each page, and searching again until at least 5 products are found. Slower, and uses more tokens.',
+    time: 'A detailed search usually takes a few minutes.',
+  },
+]
+
 export default function SearchForm({ onStarted }) {
   const [devices, setDevices] = useState([])
   const [device, setDevice] = useState('')
@@ -28,7 +43,7 @@ export default function SearchForm({ onStarted }) {
   const [flexibleBudget, setFlexibleBudget] = useState(false)
   const [sellerCountry, setSellerCountry] = useState('')
   const [preferredBrand, setPreferredBrand] = useState('') // each device has its own brands: reset on change
-  const [freshSearch, setFreshSearch] = useState(false)
+  const [searchMode, setSearchMode] = useState('quick')
   const [currency, setCurrency] = useState('PKR')
   const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState({})
@@ -85,7 +100,7 @@ export default function SearchForm({ onStarted }) {
         flexibleBudget,
         sellerCountry,
         preferredBrand,
-        freshSearch,
+        searchMode,
       })
       const { id } = await createSearch(device, criteria)
             onStarted({ id, device, deviceLabel: form.label, fields: form.fields, criteria })
@@ -165,19 +180,28 @@ export default function SearchForm({ onStarted }) {
               </select>
             </label>
           )}
-          <label className="switch">
-            <input type="checkbox" checked={freshSearch} onChange={(e) => setFreshSearch(e.target.checked)} />
-            <span className="switch__track" aria-hidden="true" />
-            Search the web again
-          </label>
+          <fieldset className="segmented">
+            <legend>Search type</legend>
+            {SEARCH_MODES.map((m) => (
+              <label key={m.key} className="segmented__option">
+                <input
+                  type="radio"
+                  name="search-mode"
+                  value={m.key}
+                  checked={searchMode === m.key}
+                  onChange={() => setSearchMode(m.key)}
+                />
+                <span>{m.label}</span>
+              </label>
+            ))}
+          </fieldset>
         </div>
-        {(sellerCountry || preferredBrand || freshSearch) && (
+        <p className="field__help form__optionhelp">{SEARCH_MODES.find((m) => m.key === searchMode).help}</p>
+        {(sellerCountry || preferredBrand) && (
           <p className="field__help form__optionhelp">
             {preferredBrand &&
               `${preferredBrand} products are searched for and shown first; other brands still appear. `}
             {sellerCountry && `${COUNTRY_HELP[sellerCountry]} Prices are still shown in your currency. `}
-            {freshSearch &&
-              'Skips the products found in recent searches and reads the web from scratch: slower, and uses tokens.'}
           </p>
         )}
       </div>
@@ -248,9 +272,7 @@ export default function SearchForm({ onStarted }) {
 
       <div className="form__actions">
         <p className="muted">
-          {freshSearch
-            ? 'A fresh web search usually takes 1 to 3 minutes.'
-            : 'Products found in the last 7 days are checked first, so repeat searches are often instant.'}
+          {SEARCH_MODES.find((m) => m.key === searchMode).time}
         </p>
         <button className="btn btn--primary" type="submit" disabled={!form || submitting}>
           {submitting ? 'Starting…' : 'Find products'}

@@ -76,7 +76,9 @@ def test_the_planner_applies_it(monkeypatch):
     monkeypatch.setattr(query_planner, "_llm_queries", lambda *a: ["16 port PoE switch", "PoE switch 16 port price"])
     monkeypatch.setattr(query_planner.settings.__class__, "groq_api_key", property(lambda s: "test"))
     queries, source = real_plan("network_switch", {"preferred_brand": "TP-Link"}, 1)
-    assert source == "llm" and queries == ["16 port PoE switch", "TP-Link 16 port PoE switch"]
+    # a third query is added to reach MIN_QUERIES; exactly one names the brand
+    assert source == "llm" and queries[:2] == ["16 port PoE switch", "PoE switch 16 port price"]
+    assert len(queries) == 3 and sum("TP-Link" in q for q in queries) == 1
 
 
 def test_the_fallback_applies_it_too(monkeypatch):

@@ -187,18 +187,41 @@ def _clean(queries: list[str], previous) -> list[str]:
     return out[: settings.max_queries]
 
 
+def _extra_queries(device, items: list[dict], attempt: int, criteria: dict | None) -> list[str]:
+    """More template queries, used only to reach MIN_QUERIES. They follow the seller country, if one is set."""
+    name = device.search_term or f"industrial {device.label.lower()}"
+    required = [i["term"] for i in items if i["level"] == "must" and i["term"]]
+    terms = " ".join(required[: max(1, len(required) - (attempt - 1))] if required else [])
+    only = seller_country.wanted(criteria)
+    tail = f" {only}" if only else ""
+    return [" ".join(q.split()) for q in (f"{name} {terms} supplier{tail}", f"{name} {terms} wholesale{tail}",
+                                          f"{name} price list{tail}", f"buy {name}{tail}")]
+
+
+def _top_up(queries: list[str], device, items, attempt: int, criteria, previous) -> list[str]:
+    """Add template queries (not used before) until there are MIN_QUERIES, never more than MAX_QUERIES."""
+    want = min(settings.min_queries, settings.max_queries)
+    if len(queries) >= want:
+        return queries
+    spare = fallback_queries(device, items, attempt, criteria) + _extra_queries(device, items, attempt, criteria)
+    return _clean(queries + spare, previous)[: max(want, len(queries))]
+
+
 def plan(device_key: str, criteria: dict, attempt: int, previous=()) -> tuple[list[str], str]:
-    """Returns (queries, source) where source is 'llm' or 'fallback: <why>'."""
+    """Returns (queries, source) where source is 'llm' or 'fallback: <why>'.
+    Always between MIN_QUERIES and MAX_QUERIES queries, unless every template was already used."""
     device = get_device(device_key)
     items = spec_items(device, criteria)
     brand = (criteria or {}).get("preferred_brand")
     try:
-        # one query names the preferred brand, whatever the model wrote; the others don't
-        queries = _clean(brands.brand_mix(_llm_queries(device, items, criteria, attempt, previous), brand), previous)
+        queries = _clean(_llm_queries(device, items, criteria, attempt, previous), previous)
         if not queries:
             raise ValueError("model returned no new queries")
-        return queries, "llm"
+        source = "llm"
     except Exception as e:  # any Groq failure: missing key, rate limit, bad model name, bad output
         log.warning("Query planner fell back to templates: %s: %s", type(e).__name__, e)
-        queries = brands.brand_mix(fallback_queries(device, items, attempt, criteria), brand)
-        return _clean(queries, previous), f"fallback: {type(e).__name__}"
+        queries = _clean(fallback_queries(device, items, attempt, criteria), previous)
+        source = f"fallback: {type(e).__name__}"
+    queries = _top_up(queries, device, items, attempt, criteria, previous)
+    # one query names the preferred brand, whatever the model wrote; the others don't
+    return _clean(brands.brand_mix(queries, brand), previous), source

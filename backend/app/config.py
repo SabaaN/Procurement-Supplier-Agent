@@ -15,7 +15,12 @@ class Settings:
     groq_api_key: str | None = os.getenv("GROQ_API_KEY")
     tavily_api_key: str | None = os.getenv("TAVILY_API_KEY")
     groq_model_small: str = os.getenv("GROQ_MODEL_SMALL", "openai/gpt-oss-20b")
-    max_queries: int = 4  # per attempt; keeps Tavily credits and Groq tokens low
+    max_queries: int = int(os.getenv("MAX_QUERIES", "5"))  # web searches per attempt (1 Tavily credit each)
+    min_queries: int = int(os.getenv("MIN_QUERIES", "3"))  # fewer from the model are topped up from templates
+    min_results: int = int(os.getenv("MIN_RESULTS", "5"))  # products every search should show
+    max_attempts: int = int(os.getenv("MAX_ATTEMPTS", "3"))  # attempts that try for full matches
+    # extra, broader attempts allowed only while fewer than MIN_RESULTS products can be shown at all
+    max_attempts_for_min: int = int(os.getenv("MAX_ATTEMPTS_FOR_MIN", "5"))
     results_per_query: int = 5
 
     # page fetching
@@ -30,7 +35,7 @@ class Settings:
     max_page_bytes: int = 2_000_000  # stop downloading a page after this
     # cleaned text sent to the model per page: about 1 token per 4 characters. Spec tables and the price
     # box are kept first, so most product pages need far less than this.
-    max_page_chars: int = int(os.getenv("MAX_PAGE_CHARS", "6000"))
+    max_page_chars: int = int(os.getenv("MAX_PAGE_CHARS", "8000"))
     min_page_chars: int = 200  # less than this = probably a JavaScript-only page
     respect_robots: bool = True
     user_agent: str = "ProcurementAgent/0.1 (product research)"

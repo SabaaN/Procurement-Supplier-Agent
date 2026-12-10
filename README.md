@@ -1,194 +1,199 @@
-# Procurement & Supplier Agent
-
-Finds industrial products for sale on the web, checks them against your specifications, and lists the best
-matches with prices, supplier contacts, datasheets and where the seller is, ready to export to CSV.
-
-You pick a device type, fill in only the specs that matter, and the agent searches the web, reads the
-product pages, keeps what fits, and ranks it. It is built for buying in Pakistan, and can also search only
-Chinese sellers.
-
-## What it does
-
-- **Searches the web for you.** It plans search queries from your specs (Tavily), downloads the pages and
-  follows product links from shop category pages.
-- **Reads product pages.** A Groq model reads each page and pulls out the specs; prices, contacts,
-  datasheets, shipping time and the seller's country are read in plain Python.
-- **Checks every spec.** Each spec is a **Must have**, **Flexible** (nearby values are fine) or **Nice to
-  have**. Products that miss a must-have are dropped; if nothing matches fully, the closest products are
-  shown instead.
-- **Converts prices** to your currency and checks them against your budget, with an optional flexible budget.
-- **Ranks results** by how well they match, how good the price is, and how complete the page was.
-- **Shows what you need to buy:** company name, email, phone, product link, datasheet (PDF download),
-  shipping time, the seller's country (Vendor) and a price change since the product was last seen.
-- **Exports to CSV**, with every spec in its own column.
-- **Seller country:** limit a search to sellers in Pakistan or in China. The country comes before your
-  currency: a China search with a PKR budget still looks for Chinese suppliers, with prices shown in PKR.
-- **Remembers what it found.** Products read in the last 7 days are checked first, so repeat searches are
-  often instant and use no tokens. The **Suppliers** panel lists every seller found so far, and **Past
-  searches** reopens earlier results.
-
-## Device types
-
-| Device | Specs you can set |
-|---|---|
-| Camera | resolution, frame rate, shutter, colour, scan type, sensor format, interface, lens mount, bit depth, hardware trigger |
-| Encoder | type, resolution, multi-turn, output / interface, shaft and bore, housing diameter, supply voltage, max speed, IP rating |
-| Photoelectric sensor | sensing method, distance, output, light-on / dark-on, light source, housing, connection, supply voltage, response time, IP rating |
-| PLC | type, digital and analog inputs and outputs, output type, power supply, communication, high-speed counter, pulse outputs, expandable |
-| QR code scanner | type, codes it must read, phone screens, interface, finest code, reading distance, IP rating |
-| NVR | channels, camera resolution, bandwidth, PoE ports, HDD bays and size, compression, 4K HDMI, RAID, ONVIF, smart features, alarm I/O |
-| Power supply | output voltage, current, power, input type, your input voltage, mounting, efficiency, IP rating |
-| Network switch | Ethernet ports, port speed, PoE ports, PoE budget, SFP (fibre) ports, management, mounting, industrial grade, dual power input, ring redundancy |
-
-Every device also has budget, currency, quantity and free-text notes. Adding a device type is one Python file
-in `backend/app/devices/` (see [Adding a device type](#adding-a-device-type)).
-
-## How a search works
-
-```
-your specs -> saved products from the last 7 days (enough matches? done)
-           -> plan queries -> web search -> download pages -> read each page -> convert prices
-           -> check specs and budget -> too few matches? widen the search (up to 3 attempts)
-           -> rank -> results
-```
-
-Pages that are obviously not product pages, or from sellers outside the chosen country, are skipped before
-the model reads them, to save tokens.
-
-## Requirements
-
-- Python 3.11 or newer
-- Node.js 20.19+ or 22+ (for the Vite frontend)
-- Two free API keys:
-  - **Groq** (the model that reads pages): <https://console.groq.com>
-  - **Tavily** (web search): <https://tavily.com>
+# Procurement & Supplier Agent: backend
 
 ## Setup
-
-### 1. Backend
 
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Create `backend/.env` with your keys:
-
-```env
-GROQ_API_KEY=your-groq-key
-TAVILY_API_KEY=your-tavily-key
-
-# optional: these are the defaults
-GROQ_MODEL_SMALL=openai/gpt-oss-20b
-GROQ_FALLBACK_MODEL=openai/gpt-oss-120b
-```
-
-`.env` is in `.gitignore`: never commit your keys.
-
-Start the API:
+## Run
 
 ```bash
-uvicorn app.main:app --reload --port 8000
+pytest -v          # unit tests (graph tests need langgraph)
+python run_demo.py # one camera search through the stub graph
 ```
 
-### 2. Frontend
+## Layout
 
-In a second terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev
+```
+app/devices/   what each device type is: criteria, spec, form fields (+ registry)
+app/graph/     state, nodes (plain functions), build.py (LangGraph wiring), progress events
+tests/
 ```
 
-Open <http://localhost:5173>. The frontend sends `/api` requests to the backend on port 8000.
+## Tuning how wide a search is (backend/.env)
 
-## Using it
-
-1. Pick the device type at the top of the form.
-2. Choose a **Seller country** if you only want sellers in Pakistan or China.
-3. Fill in the specs you care about and set each one to Must have, Flexible or Nice to have. Leave the rest
-   blank.
-4. Add a budget and quantity if you have them, and click **Find products**.
-
-A fresh web search usually takes 1 to 3 minutes; a repeat search answered from saved products is often
-instant. Tick **Search the web again** to skip saved products and re-check prices.
-
-Results show how long the search took. Use **Export CSV** to download them, **Suppliers** to browse every
-seller found so far (with its own CSV export), and **Past searches** to reopen earlier results.
-
-## Staying within Groq's free tier
-
-On Groq's free tier, each model gets about 8,000 tokens a minute and 200,000 a day, and reading one page
-takes about 3,000. The app is built around that:
-
-- calls wait for room under the per-minute limit instead of failing, and spread across both models;
-- model readings are cached for 7 days and pages for 24 hours, so repeat searches cost nothing;
-- saved products answer repeat searches without any web search at all;
-- obvious non-product pages are skipped before the model sees them;
-- when a model's daily allowance runs out, the backup model takes over; when both are out, the search keeps
-  what it has and says when to try again.
-
-## Settings
-
-Everything below is optional and goes in `backend/.env`. The defaults suit the free tier.
-
-| Setting | Default | What it does |
+| Variable | Default | What it does |
 |---|---|---|
-| `GROQ_MODEL_SMALL` | `openai/gpt-oss-20b` | Model that plans queries and reads pages |
-| `GROQ_FALLBACK_MODEL` | `openai/gpt-oss-120b` | Backup model: used when the main one is at its limit |
-| `GROQ_TOKENS_PER_MINUTE` | `8000` | Groq's per-minute limit per model; `0` turns pacing off (paid plans) |
-| `GROQ_SPREAD_MODELS` | `1` | Use both models in turn for speed; `0` keeps the backup for the daily limit only |
-| `GROQ_REASONING_EFFORT` | `low` | How much the model thinks before answering |
-| `MAX_PAGES_PER_ATTEMPT` | `12` | Pages read per search attempt |
-| `MAX_FOLLOWED_PER_ATTEMPT` | `12` | Product links followed from shop category pages |
-| `MAX_PAGE_CHARS` | `6000` | Page text sent to the model; lower uses fewer tokens |
-| `FETCH_WORKERS` / `FETCH_TIMEOUT` | `10` / `8` | Parallel downloads, and seconds to wait for a site |
-| `FLEXIBLE_TOLERANCE` | `0.2` | How near a Flexible spec may be (20%: 5 MP accepts 4 MP) |
-| `BUDGET_TOLERANCE` | `0.15` | How far over budget a flexible budget may go |
-| `CLOSEST_MATCHES` | `5` | Products shown when nothing matches fully |
-| `STRICT_REQUIREMENTS` | `0` | `1`: drop products whose page doesn't mention a must-have spec (by default they're kept, flagged and ranked lower) |
-| `EXTRACTION_CACHE_DAYS` | `7` | How long a page's reading is reused |
-| `CATALOG_FIRST` / `CATALOG_MAX_AGE_DAYS` | `1` / `7` | Check saved products first, and how old they may be |
-| `SKIP_DOMAINS` | social media, Wikipedia... | Sites that never sell products: never read |
+| `MAX_PAGE_CHARS` | `8000` | Characters of page text sent to the model per page (about 1 token per 4 characters). Spec tables and the price box are kept first. |
+| `EXTRACTION_CACHE_DAYS` | `7` | How long what the model read off a page is reused before reading it again. Prices in results can be up to this old; lower it if prices move fast. Downloads still refresh daily (no model call). |
+| `GROQ_REASONING_EFFORT` | `low` | For gpt-oss models: how much hidden reasoning before each answer. Those tokens count towards Groq's daily limit, and reading specs off a page needs little. `medium`/`high` for more care, empty for Groq's default. |
+| `GROQ_FALLBACK_MODEL` | `openai/gpt-oss-120b` | When a model hits Groq's daily token limit, calls move to this one (it has its own allowance). When every model is out, the search stops reading pages, keeps what it has, and says when to try again. Empty turns the backup off. |
+| `MAX_PAGES_PER_ATTEMPT` | `12` | Pages read per search attempt (up to 3 attempts, or 5 when needed to show `MIN_RESULTS` products). More pages = more results, but each page is one Groq call; lower it if the progress panel shows many "failed" extractions. |
+| `FLEXIBLE_TOLERANCE` | `0.2` | How far short a **Flexible** number may be: `0.2` means 5 MP flexible accepts 4 MP and up. |
+| `BUDGET_TOLERANCE` | `0.15` | With **Flexible budget** ticked, products up to 15% over the maximum are kept, flagged. |
+| `CHEAP_RATIO` | `0.5` | Products cheaper than the minimum are kept; below half of it they are flagged "unusually cheap". |
+| `CLOSEST_MATCHES` | `5` | When nothing matches fully, this many closest products are shown, each saying what it misses. `0` turns this off. |
+| `MIN_RESULTS` | `5` | Every search shows at least this many products: full matches first, then the closest ones (each saying what it misses). |
+| `MAX_ATTEMPTS` | `3` | Attempts that look for `MIN_RESULTS` full matches. |
+| `MAX_ATTEMPTS_FOR_MIN` | `5` | Extra, broader attempts allowed only while fewer than `MIN_RESULTS` products can be shown at all. |
+| `MIN_QUERIES` / `MAX_QUERIES` | `3` / `5` | Web searches per attempt. Fewer from the model are topped up from templates. Each is 1 Tavily credit. |
+| `LISTING_LINKS_PER_PAGE` | `4` | Product links read from each shop listing page ("5MP cameras – 24 items"). |
+| `MAX_FOLLOWED_PER_ATTEMPT` | `12` | Cap on listing links read per attempt (each is one Groq call). |
+| `STRICT_REQUIREMENTS` | `0` | `0`: a required spec the page doesn't mention keeps the product, flagged "not found on page" and ranked lower. `1`: such products are dropped. A product whose page shows it *fails* a requirement is always dropped. |
 
-[backend/README.md](backend/README.md) explains each feature and setting in detail.
+The Filter step in the progress panel lists why products were dropped, e.g. `3 of 9 products kept (dropped: 5 price outside budget, 1 frame rate: does not meet requirement)`.
 
-## Tests
+### Must have, Flexible, Nice to have
 
-```bash
-cd backend
-pytest -q
-```
+Every spec in the form has three levels:
 
-The tests use fake search results and fake model answers, so they need no API keys and use no tokens.
+- **Must have**: the product is dropped if its page shows it fails.
+- **Flexible**: close is fine. Numbers up to `FLEXIBLE_TOLERANCE` short are kept as close matches
+  (marked ≈ and ranked below full matches); other values that differ are kept as compromises.
+  Flexible specs are left out of the web searches, so pages for nearby values are found too.
+- **Nice to have**: only affects the ranking.
 
-## Project layout
+Camera searches prioritize **industrial / machine-vision cameras** and also include ordinary digital,
+photo/video, webcam, action and CCTV/security cameras. Camera products from any of these categories can be returned.
 
-```
-backend/
-  app/
-    main.py          the API: searches, results, CSV export, suppliers, datasheets
-    devices/         one file per device type: specs, form fields, how pages are read and checked
-    graph/           the search pipeline (LangGraph): plan, search, read, filter, rank
-    services/        web search, page download, Groq calls, prices, contacts, seller country, memory
-  tests/
-frontend/
-  src/
-    components/      the search form, results table, Suppliers and Past searches panels
-    hooks/           search progress and results
-```
+### Device types
 
-## Adding a device type
+**Camera**: all camera categories, with industrial / machine-vision cameras prioritized. **Encoder**: industrial rotary encoders (incremental or
+absolute, solid or hollow shaft). Video encoders, hobby rotary knobs (KY-040, EC11) and linear encoders are
+recognised on the page and skipped as "wrong kind of product".
 
-Create `backend/app/devices/<device>.py` with the device's criteria, spec, the fields the model fills in,
-how Python normalises them, and the checks (copy `qr_scanner.py` or `nvr.py` as a starting point), then add
-it to `DEVICES` in `backend/app/devices/__init__.py`. The search, filter, ranking, form, results and CSV pick
-it up automatically; no frontend change is needed.
+**Photoelectric sensor**: industrial photoelectric sensors (through-beam, retro-reflective, diffuse,
+background suppression, fiber optic). Proximity sensors, light curtains, PIR motion detectors and hobby IR
+modules are skipped as "wrong kind of product". Specs: sensing method, sensing distance (a minimum, in mm;
+"2 m" or "20 cm" on a page is converted), output, light-on / dark-on (sensors with a selector count for
+either), light source, housing, connection, your supply voltage, response time (a maximum, in ms) and IP rating.
 
-## Credits
+**PLC**: PLC CPUs (compact, modular, micro). I/O or expansion modules on their own, HMI panels,
+programming cables, VFDs and hobby boards are skipped as "wrong kind of product". Specs: PLC type, digital and analog inputs and outputs built into the CPU (minimums), output type (relay,
+transistor sink / NPN, transistor source / PNP; "transistor" without sink or source is flagged, not
+guessed), power supply, communication (all of the ports ticked), high-speed counter (kHz), pulse outputs
+(axes) and expandable. The brand and series (e.g. Siemens, S7-1200) are read and shown in results but are not search requirements.
 
-Exchange rates by [Rates By Exchange Rate API](https://www.exchangerate-api.com). Web search by
-[Tavily](https://tavily.com); page reading by models served on [Groq](https://groq.com).
+**QR code scanner**: 2D scanners that read QR codes (handheld, presentation / desktop, fixed mount, OEM
+scan engine). 1D-only laser or CCD barcode scanners, barcode printers, RFID readers, payment terminals and
+apps are skipped as "wrong kind of product". Specs: scanner type, codes it reads (all of the ones ticked:
+QR Code, Data Matrix, PDF417, Aztec, DotCode, MaxiCode, 1D barcodes), reads phone screens, interface (any of
+the ones ticked), finest code (a maximum, in mil: smaller reads smaller codes), reading distance (a minimum,
+in mm; "30 cm" on a page is converted) and IP rating.
+
+**NVR**: network video recorders for IP cameras (standalone, PoE, mini, and hybrid recorders that take IP
+cameras). Analog-only DVRs, CCTV kits sold with cameras, PoE switches and hard drives are skipped as "wrong kind
+of product". Specs: channels, max camera resolution (MP; "4K" counts as 8 MP), incoming bandwidth (Mbps), PoE
+ports (also read from model codes ending /16P or -16P when the page doesn't say), HDD bays, max capacity per HDD
+(TB; a "total" is split across the bays), video compression (all ticked; H.265+ includes H.265), 4K HDMI output,
+RAID, ONVIF, smart features (all ticked: face recognition, ANPR, perimeter protection, people & vehicle detection)
+and alarm inputs/outputs. The brand is read and shown but is not a search requirement.
+
+**Power supply**: industrial switching power supplies (SMPS) for panels and machines: DIN-rail, enclosed /
+panel, open-frame, adapter and rack types, AC-DC or DC-DC. Bench / lab supplies, UPS units, inverters, chargers,
+PC power supplies, plain transformers and constant-current LED drivers are skipped as "wrong kind of product".
+Specs: output voltage (must match), output current and power (minimums; when a page gives two of volts, amps and
+watts, the third is worked out), input (single-phase AC, three-phase AC or DC), your input voltage (must fall in
+its input range, e.g. 230 or 400), mounting, efficiency and IP rating. The brand is read and shown but is not a
+search requirement.
+
+**Network switch**: Ethernet switches: unmanaged, smart and managed, PoE switches for cameras, industrial DIN-rail,
+rack and desktop. Routers, Wi-Fi access points, media converters, PoE injectors, KVM and electrical switches are
+skipped as "wrong kind of product". Specs: Ethernet ports (RJ45, minimum; "16 PoE + 2 uplink" counts 18), port
+speed (this speed or faster; a 10G fibre uplink doesn't make the RJ45 ports 10G), PoE ports, PoE budget (W) and
+SFP (fibre) ports (minimums), management (this level or more: unmanaged, smart / web-managed, managed L2, managed
+L3), mounting, industrial grade (rated to -20 °C or colder, or sold as industrial), dual power input and ring
+redundancy (ERPS, MRP...). The brand is read and shown but is not a search requirement.
+
+Encoder specs: encoder type, resolution (PPR for incremental, single-turn bits for absolute), multi-turn,
+output / interface, shaft type, shaft or bore diameter, housing diameter (a maximum: the space it must fit),
+your supply voltage (kept when it falls inside the encoder's range), max speed and IP rating.
+
+To add another device, write a module like `app/devices/encoder.py` (criteria, spec, extraction model,
+normalisation, checks, form fields) and register it in `app/devices/__init__.py`. Its checks use the
+comparisons in `app/devices/compare.py`; the search, filter, ranking, form, results and CSV pick it up
+automatically. No frontend change is needed.
+
+### Speed
+
+On Groq's free tier, each model may use 8,000 tokens a minute, and reading one page takes about
+3,000. That limit, not the code, sets how fast a search runs. To get the most out of it:
+
+- **Pacing** (`GROQ_TOKENS_PER_MINUTE`, default 8000): the tokens each model used in the last minute
+  are counted, and a call waits just long enough for room instead of hitting the limit and failing
+  the page. Set it to 0 on a paid plan.
+- **Both models** (`GROQ_SPREAD_MODELS`, default 1): when the main model has no room this minute,
+  the page goes to `GROQ_FALLBACK_MODEL`, which has its own allowance. That makes page reading about
+  twice as fast for the same number of tokens. The total for the day is shared across both models'
+  daily allowances. Set it to 0 to keep the backup only for when the main model's daily allowance
+  runs out.
+- **Searches and downloads**: the planned queries run on Tavily at the same time. Pages download
+  10 at a time (`FETCH_WORKERS`), a site gets 8 seconds to answer (`FETCH_TIMEOUT`) and robots.txt
+  gets 4 seconds.
+
+### Saving model calls
+
+Before a page goes to the model, `app/services/triage.py` skips the obvious ones in plain Python:
+blog, news, guide, company and policy pages (by their address), pages that never mention the device
+and show no price, and shop listings (many product links and prices), whose product links are followed
+directly. The progress panel counts them as "skipped without a model call". When unsure, the page is read.
+
+### Shipping time
+
+The results table shows a **Shipping time** column whenever at least one result has one, and the CSV always
+has it. It holds the delivery or lead time as the page writes it, e.g.
+"Delivery: 3-5 working days", "Ships in 2 weeks", "Lead time 4-6 weeks". It is read from the downloaded
+page in Python (`app/services/shipping.py`): no model call, no tokens. A product's own lead time is
+preferred over a store-wide delivery promise; return, refund and warranty periods are ignored. It is empty
+when the page states none, or when the site only works it out in the browser (e.g. from your location).
+
+### Product memory: saved products, suppliers and price history
+
+Every product the agent reads is saved (`app/services/catalog.py`), with its price each time it is seen.
+None of this uses the model.
+
+- **Saved products first.** A new search first checks the products read in the last
+  `CATALOG_MAX_AGE_DAYS` days (default 7). They go through the same filter and scoring as fresh ones. When at
+  least 5 match, the search finishes at once: no web search and no Groq tokens. Otherwise the web is searched
+  as usual and the saved matches are added in. Results from memory say "Saved result, checked 3 days ago".
+  Tick **Search the web again** on the form to skip them, or set `CATALOG_FIRST=0` to turn this off.
+- **Suppliers.** The Suppliers button lists every seller found, one per website: name, country, contacts,
+  what they sell, how many products were found and how often they made it into results. Filter by name,
+  device or country, and export to CSV (`/api/suppliers`, `/api/suppliers.csv`).
+- **Price history.** When a product's price differs from the last time it was seen, the result says so,
+  e.g. "12% lower than on 3 Nov"; hover for the last few prices. The CSV has a Price change column, and
+  `/api/price-history?url=...` returns every price seen for a page.
+
+### Vendor
+
+The **Vendor** column says where the seller is selling from, e.g. "Pakistan (Lahore)" or "China (Shenzhen)".
+It is read from the page in Python (`app/services/vendor.py`),
+never by the model, so it costs no tokens. The clues, strongest first: the seller's address in the
+page's structured data, a single-country marketplace (Made-in-China.com, IndiaMART...), an address on
+the page (footers included), an international phone number, a country website (.pk, .cn, .co.uk) and
+"ships from". "Made in" and "place of origin" describe the product, not the seller, so they don't count.
+A page with no clues shows "Unknown" rather than a guess.
+
+### Seller country
+
+**Seller country** on the form (Any country / Pakistan / China) sends `"seller_country": "China"` (the older
+`"pakistan_only": true` still works and means Pakistan). The country comes before the currency: with China chosen
+and a PKR budget, searches still aim at Chinese suppliers, and prices are still converted to PKR for comparison.
+Then (`app/services/seller_country.py`):
+
+- every search query names the country (China: "... manufacturer China", "... supplier Alibaba"; Pakistan:
+  "... price in Pakistan", Karachi, Lahore), and Tavily is asked to prefer results from there;
+- a seller counts only when its page shows evidence, checked in Python. Pakistan: a .pk website, a Pakistani
+  phone number (+92 / 03xx), a price in PKR (or "Rs" with no sign of India), or an address in a Pakistani city
+  (`app/services/pakistan.py`). China: the Vendor column's detection, i.e. a Chinese address, a +86 number, a .cn
+  website or Made-in-China.com; Alibaba, AliExpress and DHgate count unless a page clearly shows another country.
+  "We ship to ..." never counts;
+- pages without that evidence are skipped before the model reads them, and products without it are dropped
+  ("No sign the seller is in China"); sellers elsewhere are never shown as closest matches.
+
+The CSV's **Seller in Pakistan** column lists the Pakistani evidence found for each product; the **Vendor**
+column shows every seller's country.

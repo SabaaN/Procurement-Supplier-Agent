@@ -65,6 +65,15 @@ export default function ResultsTable({ search, results }) {
               Mark that spec as Flexible, or widen the budget, to search around it.
             </div>
           )}
+          {products.some((p) => p.near_miss) && !products.every((p) => p.near_miss) && (
+            <div className="banner banner--warn" role="status">
+              <strong>
+                {products.filter((p) => !p.near_miss).length} exact{' '}
+                {products.filter((p) => !p.near_miss).length === 1 ? 'match' : 'matches'}, plus the closest options.
+              </strong>{' '}
+              Products marked "Not an exact match" say what they miss.
+            </div>
+          )}
           <div className="results__toolbar">
             <div>
               <h2 className="results__title">

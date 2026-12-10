@@ -22,8 +22,9 @@ from . import scoring
 
 log = logging.getLogger(__name__)
 
-MIN_RESULTS = 5  # fewer survivors than this -> plan broader queries
-MAX_ATTEMPTS = 3  # never loop more than this many times
+MIN_RESULTS = settings.min_results  # every search should show at least this many products
+MAX_ATTEMPTS = settings.max_attempts  # attempts that look for full matches
+MAX_ATTEMPTS_FOR_MIN = max(settings.max_attempts_for_min, MAX_ATTEMPTS)  # extra attempts only to reach MIN_RESULTS
 
 
 # ---------- parent graph ----------
@@ -401,15 +402,36 @@ def _drop_summary(dropped: list[dict]) -> str:
     return f" (dropped: {', '.join(parts)})"
 
 
+def _fill_pool(state: SearchState) -> list[dict]:
+    """Dropped products that may be shown as closest matches: never a seller outside the chosen country."""
+    return [d for d in state.get("dropped") or [] if d.get("product")
+            and not any(map(seller_country.is_not_in_reason, d["reasons"]))]
+
+
+def showable(state: SearchState) -> int:
+    """How many products the results could show now: full matches plus closest matches."""
+    return len(state.get("candidates") or []) + len(_fill_pool(state))
+
+
 def route_after_filter(state: SearchState) -> str:
-    """Too few survivors -> plan broader queries, unless we've already tried enough."""
-    if (state.get("error") or state.get("llm_limited") or len(state["candidates"]) >= MIN_RESULTS
-            or state["attempts"] >= MAX_ATTEMPTS):
-        if not state["attempts"] and state.get("candidates"):  # attempt 0: saved products were enough
-            emit("search", "done", f"{len(state['candidates'])} matches among products found in recent searches;"
-                 " no web search needed")
-        return "score"  # also stop when a step failed outright, or Groq's daily limit stopped reading
-    return "plan_queries"
+    """Too few products -> plan broader queries.
+
+    Up to MAX_ATTEMPTS, the agent looks for MIN_RESULTS full matches. After that it keeps widening, up to
+    MAX_ATTEMPTS_FOR_MIN, only while fewer than MIN_RESULTS products can be shown at all (full matches
+    plus closest matches). It stops early when a step failed or Groq's daily limit stopped page reading."""
+    if state.get("error") or state.get("llm_limited"):
+        return "score"
+    full, attempts = len(state.get("candidates") or []), state.get("attempts", 0)
+    if full >= MIN_RESULTS:
+        if not attempts:  # attempt 0: saved products were enough
+            emit("search", "done", f"{full} matches among products found in recent searches; no web search needed")
+        return "score"
+    if attempts < MAX_ATTEMPTS:
+        return "plan_queries"
+    if showable(state) < MIN_RESULTS and attempts < MAX_ATTEMPTS_FOR_MIN:
+        emit("search", "running", f"Only {showable(state)} products so far: searching more widely to reach {MIN_RESULTS}")
+        return "plan_queries"
+    return "score"
 
 
 NEAR_MISS_PENALTY = 15  # match points removed per miss, so a closest match never looks like a full one
@@ -426,14 +448,20 @@ def closest_matches(dropped: list[dict], n: int) -> list[dict]:
 
 def score(state: SearchState) -> dict:
     """Real scoring: preferences, relative price and data confidence (see scoring.py).
-    If nothing matched fully, the closest products are scored and returned instead, marked near_miss."""
-    candidates = state["candidates"]
-    if not candidates and state.get("dropped") and settings.closest_matches > 0:
-        # with a seller country chosen, a seller elsewhere is never offered as a closest match
-        pool = [d for d in state["dropped"] if not any(map(seller_country.is_not_in_reason, d["reasons"]))]
-        candidates = closest_matches(pool, settings.closest_matches)
-        if candidates:
-            emit("rank", "running", f"No exact matches: showing the {len(candidates)} closest")
+    When fewer than MIN_RESULTS products match fully, the closest ones are added (marked near_miss) to
+    reach MIN_RESULTS; when nothing matches, up to CLOSEST_MATCHES (at least MIN_RESULTS) are shown."""
+    candidates = list(state["candidates"])
+    need = max(0, MIN_RESULTS - len(candidates))
+    if not candidates and settings.closest_matches > 0:
+        need = max(need, settings.closest_matches)
+    if need:
+        extra = closest_matches(_fill_pool(state), need)
+        if extra:
+            candidates += extra
+            if len(candidates) == len(extra):
+                emit("rank", "running", f"No exact matches: showing the {len(extra)} closest")
+            else:
+                emit("rank", "running", f"{len(candidates) - len(extra)} exact matches; added the {len(extra)} closest")
     checks = get_device(state.get("device_type") or "camera").checks
     scored = scoring.score_products(state["criteria"], candidates, checks)
     for p in scored:  # a closest match loses points for each thing it misses

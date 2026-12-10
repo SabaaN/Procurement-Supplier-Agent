@@ -28,15 +28,19 @@ tests/
 
 | Variable | Default | What it does |
 |---|---|---|
-| `MAX_PAGE_CHARS` | `6000` | Characters of page text sent to the model per page (about 1 token per 4 characters). Spec tables and the price box are kept first. |
+| `MAX_PAGE_CHARS` | `8000` | Characters of page text sent to the model per page (about 1 token per 4 characters). Spec tables and the price box are kept first. |
 | `EXTRACTION_CACHE_DAYS` | `7` | How long what the model read off a page is reused before reading it again. Prices in results can be up to this old; lower it if prices move fast. Downloads still refresh daily (no model call). |
 | `GROQ_REASONING_EFFORT` | `low` | For gpt-oss models: how much hidden reasoning before each answer. Those tokens count towards Groq's daily limit, and reading specs off a page needs little. `medium`/`high` for more care, empty for Groq's default. |
 | `GROQ_FALLBACK_MODEL` | `openai/gpt-oss-120b` | When a model hits Groq's daily token limit, calls move to this one (it has its own allowance). When every model is out, the search stops reading pages, keeps what it has, and says when to try again. Empty turns the backup off. |
-| `MAX_PAGES_PER_ATTEMPT` | `12` | Pages read per search attempt (up to 3 attempts). More pages = more results, but each page is one Groq call; lower it if the progress panel shows many "failed" extractions. |
+| `MAX_PAGES_PER_ATTEMPT` | `12` | Pages read per search attempt (up to 3 attempts, or 5 when needed to show `MIN_RESULTS` products). More pages = more results, but each page is one Groq call; lower it if the progress panel shows many "failed" extractions. |
 | `FLEXIBLE_TOLERANCE` | `0.2` | How far short a **Flexible** number may be: `0.2` means 5 MP flexible accepts 4 MP and up. |
 | `BUDGET_TOLERANCE` | `0.15` | With **Flexible budget** ticked, products up to 15% over the maximum are kept, flagged. |
 | `CHEAP_RATIO` | `0.5` | Products cheaper than the minimum are kept; below half of it they are flagged "unusually cheap". |
 | `CLOSEST_MATCHES` | `5` | When nothing matches fully, this many closest products are shown, each saying what it misses. `0` turns this off. |
+| `MIN_RESULTS` | `5` | Every search shows at least this many products: full matches first, then the closest ones (each saying what it misses). |
+| `MAX_ATTEMPTS` | `3` | Attempts that look for `MIN_RESULTS` full matches. |
+| `MAX_ATTEMPTS_FOR_MIN` | `5` | Extra, broader attempts allowed only while fewer than `MIN_RESULTS` products can be shown at all. |
+| `MIN_QUERIES` / `MAX_QUERIES` | `3` / `5` | Web searches per attempt. Fewer from the model are topped up from templates. Each is 1 Tavily credit. |
 | `LISTING_LINKS_PER_PAGE` | `4` | Product links read from each shop listing page ("5MP cameras – 24 items"). |
 | `MAX_FOLLOWED_PER_ATTEMPT` | `12` | Cap on listing links read per attempt (each is one Groq call). |
 | `STRICT_REQUIREMENTS` | `0` | `0`: a required spec the page doesn't mention keeps the product, flagged "not found on page" and ranked lower. `1`: such products are dropped. A product whose page shows it *fails* a requirement is always dropped. |

@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 *.db
 notes.txt
-#model name field for all devices idk (like it would get the vendor of the model that user writes in that name field im not sure about this one man idk)
-#pay as you go documentation for api pricing
-#project documentation
+# quick search and detailed search option
+# check why the first match is a perfect 100 and the second option is 30
+# keep the minimum results to 10 (idk man keep the minimum results to 5 actually) (DONE)
+

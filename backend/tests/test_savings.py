@@ -154,5 +154,5 @@ def test_readings_are_reused_for_days_then_read_again(monkeypatch):
 
 
 def test_defaults():
-    assert settings.max_page_chars == 6000 and settings.extraction_cache_hours == 7 * 24
+    assert settings.max_page_chars == 8000 and settings.extraction_cache_hours == 7 * 24
     assert settings.cache_ttl_hours == 24  # downloads still refresh daily: no model call needed

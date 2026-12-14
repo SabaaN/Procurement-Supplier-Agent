@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { downloadDatasheet } from '../api'
+import { scoreLines } from '../scoreText'
 import { companyName, daysAgo, hostname, mailtoUrl, money, safeUrl, scoreTone, shortDate, telUrl } from '../format'
 
 /** "12% lower than on 3 Nov", with the last few prices on hover. */
@@ -63,6 +65,21 @@ export default function ResultRow({ product: p, searchId, showShipping, currency
   const mailto = mailtoUrl(p.email)
   const tel = telUrl(p.contact_no)
   const tone = scoreTone(p.match_score ?? 0)
+  const why = scoreLines(p)
+  const whyId = `why-${p.id ?? p.rank ?? p.source_url}`
+  // the explanation is drawn on the page itself, not inside the table, so rows and scrolling can't cover or cut it
+  const [whyAt, setWhyAt] = useState(null)
+  const showWhy = (e) => {
+    if (!why.length) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const below = window.innerHeight - r.bottom > 150
+    setWhyAt({
+      left: Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - 320),
+      top: below ? r.bottom + window.scrollY + 8 : r.top + window.scrollY - 8,
+      above: !below,
+    })
+  }
+  const hideWhy = () => setWhyAt(null)
   const closeNotes = p.close_notes ?? []
   const misses = p.misses ?? []
 
@@ -89,10 +106,33 @@ export default function ResultRow({ product: p, searchId, showShipping, currency
       </td>
 
       <td className="cell cell--score" data-label="Match">
-        <div className="score">
+        <div
+          className="score"
+          tabIndex={why.length ? 0 : undefined}
+          aria-describedby={why.length ? whyId : undefined}
+          onMouseEnter={showWhy}
+          onFocus={showWhy}
+          onMouseLeave={hideWhy}
+          onBlur={hideWhy}
+        >
           <span className="score__num">{Math.round(p.match_score ?? 0)}</span>
           <Meter value={(p.match_score ?? 0) / 100} tone={tone} />
+          {/* screen readers get the explanation through aria-describedby, even when it isn't shown */}
+          {why.length > 0 && (
+            <span id={whyId} className="visually-hidden">
+              {why.join('. ')}
+            </span>
+          )}
         </div>
+        {whyAt &&
+          createPortal(
+            <div className="score__why" role="tooltip" style={{ top: whyAt.top, left: whyAt.left, transform: whyAt.above ? 'translateY(-100%)' : undefined }} aria-hidden="true">
+              {why.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>,
+            document.body,
+          )}
       </td>
 
       <td className="cell cell--price" data-label="Price">

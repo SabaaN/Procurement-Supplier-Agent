@@ -5,6 +5,7 @@ import { loadRequested, markRequested, requestedAt } from '../quote'
 import QuoteDialog from './QuoteDialog'
 import { SORT_OPTIONS, sortProducts } from '../results'
 import ResultRow from './ResultRow'
+import { rankedWithoutPreferences } from '../scoreText'
 import './ResultsTable.css'
 
 const HEADERS = [
@@ -105,6 +106,12 @@ export default function ResultsTable({ search, results }) {
           </div>
 
           {/* shown only when at least one result states a shipping time (read from the page, no model call) */}
+          {rankedWithoutPreferences(products) && (
+            <p className="table__note">
+              No preferences or preferred brand were set, so the score ranks products by price and page detail,
+              not by how well they match. Hover a score to see what it is made of.
+            </p>
+          )}
           <div className="card table-card">
             <table className="table">
               <thead>

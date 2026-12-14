@@ -91,7 +91,8 @@ def test_better_match_and_lower_price_score_higher():
     s = {p["title"]: p for p in scoring.score_products(crit, products)}
     assert s["both"]["score_breakdown"]["preferences"] == 1.0
     assert s["one"]["score_breakdown"]["preferences"] == 0.5
-    assert (s["both"]["match_score"], s["one"]["match_score"], s["none"]["match_score"]) == (85.0, 75.0, 20.0)
+    # "both" costs twice the cheapest: nothing on price, but it meets every preference
+    assert (s["both"]["match_score"], s["one"]["match_score"], s["none"]["match_score"]) == (70.0, 75.0, 20.0)
 
 
 def test_without_preferences_the_weight_moves_to_price_and_confidence():
@@ -100,8 +101,10 @@ def test_without_preferences_the_weight_moves_to_price_and_confidence():
     assert s["cheap"]["match_score"] == 100.0 and s["dear"]["match_score"] == 40.0
 
 
-def test_flags_lower_confidence_and_a_missing_price_scores_zero_on_price():
+def test_flags_lower_confidence_and_a_missing_price_scores_half_on_price():
     s = {p["title"]: p for p in scoring.score_products(
-        {}, [product("flagged", 100, flags=["a", "b"]), product("noprice", None)])}
+        {}, [product("flagged", 100, flags=["a", "b"]), product("noprice", None, flags=["price_missing"])])}
     assert s["flagged"]["score_breakdown"]["confidence"] == 0.5
-    assert s["noprice"]["score_breakdown"]["price"] == 0.0
+    assert s["noprice"]["score_breakdown"]["price"] == 0.5  # unknown, not bad
+    assert s["noprice"]["score_breakdown"]["confidence"] == 1.0  # and not counted again as a warning
+    assert s["noprice"]["match_score"] == 70.0

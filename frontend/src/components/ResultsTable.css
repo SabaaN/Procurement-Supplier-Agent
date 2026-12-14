@@ -358,3 +358,42 @@ a.product__title:hover {
   font-size: 0.75rem;
   white-space: nowrap;
 }
+
+/* ---- what a score is made of: shown on hover or keyboard focus, drawn on the page (ResultRow.jsx) ---- */
+
+.score[tabindex] {
+  cursor: help;
+  border-radius: 6px;
+}
+
+.score[tabindex]:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+
+.score__why {
+  position: absolute;
+  z-index: 1000;
+  width: max-content;
+  max-width: 300px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.score__why div + div {
+  margin-top: 2px;
+}
+
+.table__note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

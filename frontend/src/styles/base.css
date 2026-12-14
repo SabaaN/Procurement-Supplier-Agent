@@ -257,3 +257,13 @@ input[type='number']:focus, input[type='text']:focus, input[type='search']:focus
   font-size: var(--text-sm);
   white-space: nowrap;
 }
+
+/* read by screen readers, not shown */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

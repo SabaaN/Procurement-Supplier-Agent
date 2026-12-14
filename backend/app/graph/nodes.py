@@ -615,4 +615,5 @@ def score(state: SearchState) -> dict:
     for p in scored:  # a closest match loses points for each thing it misses
         if p.get("near_miss"):
             p["match_score"] = max(0.0, round(p["match_score"] - NEAR_MISS_PENALTY * len(p["misses"]), 1))
+            p["score_detail"] = {**(p.get("score_detail") or {}), "near_miss_penalty": NEAR_MISS_PENALTY * len(p["misses"])}
     return {"candidates": scored}

@@ -44,6 +44,20 @@ Quick's limits are set with `QUICK_MIN_RESULTS`, `QUICK_MAX_ATTEMPTS`, `QUICK_MA
 in the table below, plus `DETAILED_PAGE_CHARS` (10000) and `DETAILED_SEARCH_DEPTH` (`basic`; `advanced` costs
 2 Tavily credits per search instead of 1).
 
+## How the match score works
+
+Plain Python (`app/graph/scoring.py`), from 0 to 100, in three parts weighted 50 / 30 / 20:
+
+| Part | How it is scored |
+|---|---|
+| Preferences (50) | Flexible and Nice-to-have specs the page meets (a close one counts half), plus the preferred brand, if chosen |
+| Price (30) | Against the cheapest result: each 1% dearer loses 1%, twice the price or more scores nothing. A price within the maximum budget keeps at least half. No price on the page counts as half (unknown, not bad) |
+| Page detail (20) | Each warning removes a quarter; a missing price is not counted again here |
+
+A part that doesn't apply is left out and the others scaled up, so with no preferences and no brand the score
+ranks by price and page detail only; the results then say so. A closest match loses 15 points for each thing it
+misses. Hovering a score shows what it is made of.
+
 ## Tuning how wide a search is (backend/.env)
 
 These apply to Detailed search.

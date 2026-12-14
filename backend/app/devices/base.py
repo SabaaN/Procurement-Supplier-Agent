@@ -111,6 +111,7 @@ class ProductBase(BaseModel):
     fx_rate: float | None = None  # exchange rate used, when the price was converted
     total_cost: float | None = None  # price_buyer x quantity (excludes shipping and duties)
     score_breakdown: dict[str, float | None] = {}  # preferences / price / confidence, each 0 to 1
+    score_detail: dict = {}  # what the score was made of, for the explanation on hover (scoring.py)
 
 
 class FieldDef(BaseModel):

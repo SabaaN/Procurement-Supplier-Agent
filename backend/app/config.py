@@ -31,6 +31,9 @@ class Settings:
     # seconds to wait for a site. A slow site holds up its whole batch, and few product pages that
     # take longer than this to answer are worth the wait.
     fetch_timeout: float = float(os.getenv("FETCH_TIMEOUT", "8"))
+    # sites that timed out this many times in SLOW_SITE_HOURS are skipped until then (0 turns this off)
+    slow_site_failures: int = int(os.getenv("SLOW_SITE_FAILURES", "2"))
+    slow_site_hours: float = float(os.getenv("SLOW_SITE_HOURS", "24"))
     robots_timeout: float = 4.0  # robots.txt is small: a site that can't send it quickly is treated as allowing
     max_page_bytes: int = 2_000_000  # stop downloading a page after this
     # cleaned text sent to the model per page: about 1 token per 4 characters. Spec tables and the price
@@ -110,6 +113,8 @@ class SearchMode:
     page_chars: int  # page text sent to the model
     use_saved: bool  # check products from recent searches first (often instant, no tokens)
     search_depth: str  # Tavily: "basic" (1 credit) or "advanced" (2 credits, more relevant results)
+    page_seconds: float  # one page download, start to finish (redirects and slow sites included)
+    step_seconds: float  # all of an attempt's downloads; pages not done by then are skipped
 
 
 # Quick: one attempt, fewer pages, saved products first. For a fast price check or a common product.
@@ -125,6 +130,8 @@ QUICK = SearchMode(
     page_chars=_env_int("QUICK_PAGE_CHARS", 6000),
     use_saved=True,
     search_depth=os.getenv("QUICK_SEARCH_DEPTH", "basic"),
+    page_seconds=float(os.getenv("QUICK_PAGE_SECONDS", "5")),
+    step_seconds=float(os.getenv("QUICK_STEP_SECONDS", "12")),
 )
 
 # Detailed: always a fresh web search, more queries and pages, longer page text, retries until min_results.
@@ -141,6 +148,8 @@ DETAILED = SearchMode(
     page_chars=_env_int("DETAILED_PAGE_CHARS", 10000),
     use_saved=False,
     search_depth=os.getenv("DETAILED_SEARCH_DEPTH", "basic"),
+    page_seconds=float(os.getenv("DETAILED_PAGE_SECONDS", "8")),
+    step_seconds=float(os.getenv("DETAILED_STEP_SECONDS", "20")),
 )
 
 MODES = {"quick": QUICK, "detailed": DETAILED}

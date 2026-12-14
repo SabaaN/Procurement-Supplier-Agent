@@ -29,17 +29,21 @@ def fake_services(monkeypatch, tmp_path):
         n = 1 if attempt == 1 else 2
         return [f"query-{attempt}-{i}" for i in range(n)], "llm"
 
+    ids = {}  # each new URL gets the next stub product (price 8000, 11000, 14000, ...)
+
     def fake_search(query, max_results=None, country=None, depth="basic"):
-        # 3 unique pages per query
-        return [
+        # 3 unique pages per query. Numbered here, in the order they're found, so the stub products don't
+        # depend on the order pages finish downloading (pages are read as soon as each one arrives)
+        hits = [
             {"url": f"https://example.com/{query}/{i}", "title": f"{query} #{i}", "snippet": "", "score": 1.0}
             for i in range(3)
         ]
+        for h in hits:
+            ids.setdefault(h["url"], len(ids))
+        return hits
 
-    def fake_fetch(url, client=None):
+    def fake_fetch(url, client=None, max_seconds=None):
         return page_fetcher.FetchResult(url, True, text=PRODUCT_TEXT)
-
-    ids = {}  # each new URL gets the next stub product (price 8000, 11000, 14000, ...)
 
     def fake_extract(device_key, url, title, text):
         i = ids.setdefault(url, len(ids))

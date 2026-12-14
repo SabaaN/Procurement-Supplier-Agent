@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from app.config import settings
 from app.devices import get_device
 from app.graph import nodes
-from app.services import extractor, triage
+from app.services import cache, extractor, triage
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # product titles on Windows consoles
@@ -127,6 +127,14 @@ def print_pages(db, device, cutoff):
                        .replace("power-supply", dev.label.lower()),
                        "listing": "listing page (spotted without the model)"}.get(skip, "not read yet")
         print(f"  - {verdict}\n      {url}\n      text: {short(text, 110) if ok else '-'}")
+
+    slow = db.execute("SELECT host, failures, last_failed_at FROM slow_sites ORDER BY last_failed_at DESC").fetchall() \
+        if db.execute("SELECT name FROM sqlite_master WHERE name = 'slow_sites'").fetchone() else []
+    listed = cache.slow_sites()
+    print(f"\n== Sites that timed out recently ({len(slow)}); skipped ones are not downloaded until the list forgets them")
+    for host, failures, at in slow:
+        print(f"  - {host}: {failures} timeout(s), last {at[:16].replace('T', ' ')} UTC"
+              f"{'  -> SKIPPED in searches now' if host in listed else ''}")
 
 
 if __name__ == "__main__":

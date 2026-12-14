@@ -129,7 +129,7 @@ def test_pipeline_stops_reading_and_keeps_what_it_has(monkeypatch):
         return "product", {"title": url, "source_url": url}
 
     monkeypatch.setattr(page_fetcher, "fetch_page",
-                        lambda url, client=None: page_fetcher.FetchResult(url, True, text=PRODUCT_TEXT))
+                        lambda url, client=None, max_seconds=None: page_fetcher.FetchResult(url, True, text=PRODUCT_TEXT))
     monkeypatch.setattr(extractor, "extract_page", page)
     state = {"device_type": "camera", "urls": urls, "hits": []}
     state.update(nodes.fetch_clean(state))

@@ -28,6 +28,13 @@ _SCHEMAS = [
         PRIMARY KEY (url, device_type)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS slow_sites (
+        host TEXT PRIMARY KEY,
+        failures INTEGER NOT NULL,   -- timeouts in a row
+        last_failed_at TEXT NOT NULL
+    )
+    """,
         """
     CREATE TABLE IF NOT EXISTS fx_cache (
         base TEXT PRIMARY KEY,
@@ -143,3 +150,29 @@ def put_fx(rates: dict, base: str = "USD") -> None:
             "INSERT OR REPLACE INTO fx_cache (base, rates, fetched_at) VALUES (?, ?, ?)",
             (base, json.dumps(rates), _now()),
         )
+
+
+# ---- slow websites ----
+
+def site_timed_out(host: str) -> None:
+    """One more timeout for this site. A count from before the time window starts again at 1."""
+    with _connect() as conn:
+        row = conn.execute("SELECT failures, last_failed_at FROM slow_sites WHERE host = ?", (host,)).fetchone()
+        failures = row[0] + 1 if row and _fresh(row[1], settings.slow_site_hours) else 1
+        conn.execute("INSERT OR REPLACE INTO slow_sites (host, failures, last_failed_at) VALUES (?, ?, ?)",
+                     (host, failures, _now()))
+
+
+def site_answered(host: str) -> None:
+    """A site that answered in time is no longer counted as slow."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM slow_sites WHERE host = ?", (host,))
+
+
+def slow_sites() -> set[str]:
+    """Sites that timed out SLOW_SITE_FAILURES times within SLOW_SITE_HOURS."""
+    if settings.slow_site_failures <= 0:
+        return set()
+    with _connect() as conn:
+        rows = conn.execute("SELECT host, failures, last_failed_at FROM slow_sites").fetchall()
+    return {h for h, n, at in rows if n >= settings.slow_site_failures and _fresh(at, settings.slow_site_hours)}

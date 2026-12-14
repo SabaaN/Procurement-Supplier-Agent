@@ -158,7 +158,7 @@ def test_foreign_sellers_are_never_offered_as_closest_matches():
 # ---- a whole search through the API ----
 
 def test_pakistan_only_search_end_to_end(monkeypatch):
-    def fetch(url, client=None):
+    def fetch(url, client=None, max_seconds=None):
         foreign_page = url.endswith(("/1", "/3", "/5", "/7", "/9"))
         text = "PLC CPU. US$290. Call +1 555 0100" if foreign_page else PRODUCT_TEXT
         return page_fetcher.FetchResult(url, True, text=text, links={})

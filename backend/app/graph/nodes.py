@@ -13,7 +13,9 @@ from .progress import emit
 from .state import SearchState
 from ..services import query_planner, web_search
 from .checks import check_product
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import time
+from collections import deque
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 from ..config import settings, search_mode, SearchMode
 from ..services import (
     brands, cache, catalog, contacts, extractor, fx, llm, page_fetcher, pakistan, prices, query_planner, seller_country, triage, vendor, web_search,
@@ -145,57 +147,132 @@ def search(state: SearchState) -> dict:
     return {"urls": urls, "hits": hits}
 
 
-def _fetch(urls: list[str], titles: dict, label: str = "pages") -> list[dict]:
-    """Download and clean these URLs (cached results skip the network). Returns one page dict per URL."""
-    results, to_fetch = {}, []
-    for url in urls:
-        cached = cache.get_page(url)
-        if cached:
-            results[url] = cached
-        else:
-            to_fetch.append(url)
+SLOW_SITE = "skipped: this site timed out in recent searches"
+STEP_LIMIT = "skipped: still downloading when the time limit for this step ran out"
 
-    done = len(results)
-    if to_fetch:
-        with ThreadPoolExecutor(max_workers=settings.fetch_workers) as pool:
-            futures = [pool.submit(page_fetcher.fetch_page, u) for u in to_fetch]
-            for fut in as_completed(futures):
-                r = fut.result()  # fetch_page never raises
-                if r.ok or r.error != "timeout":  # timeouts are often temporary: don't cache them
-                    cache.put_page(r.url, r.ok, r.text, r.error, r.links)
-                results[r.url] = {"url": r.url, "ok": r.ok, "text": r.text, "error": r.error, "links": r.links}
-                done += 1
-                emit("extract", "running", f"Reading {done} of {len(urls)} {label}", done=done, total=len(urls))
-    return [{**results[url], "title": titles.get(url, "")} for url in urls]
+
+class _Downloads:
+    """Pages downloading in the background, handed over one by one as each is ready, so reading can start
+    while the rest still download. More URLs can be added at any time (product links found on listing pages).
+
+    Cached pages are ready at once. Time limits come from the search mode: each page gets m.page_seconds from
+    start to finish, and m.step_seconds from when it was added; one still downloading then is skipped for this
+    attempt. Sites that keep timing out are skipped for a while (cache.slow_sites), except big marketplaces."""
+
+    def __init__(self, titles: dict, m: SearchMode | None = None, label: str = "pages"):
+        self.titles, self.label = titles, label
+        # 0 (or less) turns a limit off, e.g. to compare results with and without it
+        self.page_seconds = m.page_seconds if m and m.page_seconds > 0 else None
+        self.step_seconds = m.step_seconds if m and m.step_seconds > 0 else None
+        self.slow = cache.slow_sites()
+        self.ready: deque[dict] = deque()
+        self.pending: dict = {}  # future -> (url, deadline or None)
+        self.pool: ThreadPoolExecutor | None = None
+        self.added = 0
+        self.skipped = 0
+
+    def _page(self, url: str, ok: bool, text: str = "", error: str | None = None, links: dict | None = None) -> dict:
+        return {"url": url, "ok": ok, "text": text, "error": error, "links": links or {},
+                "title": self.titles.get(url, "")}
+
+    def add(self, urls: list[str]) -> None:
+        for url in urls:
+            self.added += 1
+            cached = cache.get_page(url)
+            if cached:
+                self.ready.append({**cached, "title": self.titles.get(url, "")})
+            elif page_fetcher.host(url) in self.slow:
+                self.skipped += 1
+                self.ready.append(self._page(url, False, error=SLOW_SITE))
+            else:
+                if self.pool is None:
+                    self.pool = ThreadPoolExecutor(max_workers=settings.fetch_workers)
+                deadline = time.monotonic() + self.step_seconds if self.step_seconds else None
+                self.pending[self.pool.submit(page_fetcher.fetch_page, url, None, self.page_seconds)] = (url, deadline)
+
+    def _finished(self, fut) -> dict:
+        r = fut.result()  # fetch_page never raises
+        if r.ok or r.error != page_fetcher.TIMEOUT:  # timeouts are often temporary: don't cache them
+            cache.put_page(r.url, r.ok, r.text, r.error, r.links)
+        if page_fetcher.can_be_slow_listed(r.url):
+            if r.error == page_fetcher.TIMEOUT:
+                cache.site_timed_out(page_fetcher.host(r.url))
+            elif r.ok:
+                cache.site_answered(page_fetcher.host(r.url))
+        return self._page(r.url, r.ok, r.text, r.error, r.links)
+
+    def __iter__(self):
+        """Every added page, in the order they become ready; stops when none is left."""
+        try:
+            while self.ready or self.pending:
+                if self.ready:
+                    yield self.ready.popleft()
+                    continue
+                deadlines = [d for _, d in self.pending.values() if d is not None]
+                timeout = max(0.0, min(deadlines) - time.monotonic()) if deadlines else None
+                done, _ = wait(list(self.pending), timeout=timeout, return_when=FIRST_COMPLETED)
+                for fut in done:
+                    self.pending.pop(fut)
+                    self.ready.append(self._finished(fut))
+                now = time.monotonic()
+                for fut, (url, deadline) in list(self.pending.items()):
+                    if deadline is not None and deadline <= now and not fut.done():
+                        fut.cancel()  # a later search may still read it
+                        self.pending.pop(fut)
+                        self.skipped += 1
+                        self.ready.append(self._page(url, False, error=STEP_LIMIT))
+        finally:
+            self.close()
+
+    def close(self) -> None:
+        if self.pool is not None:
+            self.pool.shutdown(wait=False, cancel_futures=True)  # don't wait for the slow ones
+        if self.skipped:
+            emit("extract", "running", f"Skipped {self.skipped} slow {self.label}")
+            self.skipped = 0
+
+
+def _fetch(urls: list[str], titles: dict, label: str = "pages", m: SearchMode | None = None) -> list[dict]:
+    """Download and clean these URLs (cached results skip the network). Returns one page dict per URL,
+    in the order given. See _Downloads for the time limits and slow sites."""
+    downloads = _Downloads(titles, m, label)
+    downloads.add(urls)
+    by_url = {p["url"]: p for p in downloads}
+    return [by_url[u] for u in urls]
 
 
 def fetch_clean(state: SearchState) -> dict:
     """Download and clean up to N pages we haven't tried yet. Cached results skip the network."""
     pages = list(state.get("pages", []))
-    tried = {p["url"] for p in pages}
     titles = {h["url"]: h.get("title", "") for h in state.get("hits", [])}
-    todo = [u for u in state.get("urls", []) if u not in tried][: mode(state).max_pages]
+    todo = _todo(state)
     if not todo:
         emit("extract", "done", "No new pages to read")
         return {"pages": pages}
 
-    new = _fetch(todo, titles)
+    new = _fetch(todo, titles, m=mode(state))
     ok = sum(1 for p in new if p["ok"])
     emit("extract", "running", f"Fetched {ok} of {len(todo)} pages ({len(todo) - ok} unreachable)")
     return {"pages": pages + new}
 
 
-def _extract_pages(device_key: str, pages: list[dict], label: str = "page", country: str | None = None,
-                   page_chars: int | None = None) -> tuple[list, Counter, str, str | None]:
+def _extract_pages(device_key: str, pages, label: str = "page", country: str | None = None,
+                   page_chars: int | None = None, total=None, on_listing=None) -> tuple[list, Counter, str, str | None]:
     """Run (or reuse cached) extraction on each page.
     Returns ([(page, kind, product)], kind counts, last error, daily-limit message or None).
     Obvious non-product pages and shop listings are recognised in Python first, without a model call.
-    Once Groq's daily limit is reached, the remaining pages are read from the cache only."""
+    Once Groq's daily limit is reached, the remaining pages are read from the cache only.
+
+    pages can be a list or pages arriving as they download (then total() says how many are expected so far).
+    on_listing(page) is called as soon as a page turns out to be a shop listing, so its product links can start
+    downloading while the other pages are read."""
     key = extractor.cache_key(device_key)
     device = get_device(device_key)
     out, counts, last_error, limited = [], Counter(), "", None
+    total = total or (lambda: len(pages))
     for i, page in enumerate(pages, 1):
-        emit("extract", "running", f"Extracting specs from {label} {i} of {len(pages)}", done=i, total=len(pages))
+        n = max(i, total())
+        emit("extract", "running", f"Extracting specs from {label} {i} of {n}", done=i, total=n)
         cached = cache.get_extraction(page["url"], key, settings.extraction_cache_hours)
         obvious = None if cached is not None else triage.triage(device, page, country)
         if cached is not None:
@@ -224,6 +301,8 @@ def _extract_pages(device_key: str, pages: list[dict], label: str = "page", coun
                 continue  # not cached, so a later attempt can retry it
             cache.put_extraction(page["url"], key, product, kind)
         counts[kind] += 1
+        if kind == "listing" and on_listing is not None and not limited:
+            on_listing(page)
         if product is not None:
             # contacts and datasheet come from the page's links, so cached extractions get them too
             product = contacts.enrich(product, page.get("links"))
@@ -255,32 +334,75 @@ def _kind_summary(counts: Counter, country: str | None = None) -> str:
     return ", ".join(f"{counts[k]} {name}" for k, name in names if counts[k]) or "nothing else"
 
 
-def extract(state: SearchState) -> dict:
-    """Groq reads each fetched page (cached by URL). Product links on listing pages are then
-    read one level deeper, so a shop's "5MP cameras - 24 items" page turns into products."""
+def _read(state: SearchState, todo: list[str]) -> dict:
+    """Read every page this search has, while new ones download.
+
+    Pages already downloaded (earlier attempts) and the new ones in todo all go through the model (or the
+    cache) as each becomes ready. When a page turns out to be a shop listing, its product links start
+    downloading at once and are read as they arrive too, one level deep."""
     device_key = state["device_type"]
-    pages = list(state["pages"])
-    ok_pages = [p for p in pages if p["ok"]]  # skip pages that failed to download
-    where = seller_country.wanted(state.get("criteria"))
     m = mode(state)
-    results, counts, last_error, limited = _extract_pages(device_key, ok_pages, country=where, page_chars=m.page_chars)
-
-    if ok_pages and not limited and counts["failed"] == len(ok_pages):  # the model never worked: stop instead of looping
-        emit("extract", "failed", f"Extraction failed: {last_error}")
-        return {"products": [], "error": f"Extraction failed: {last_error}"}
-
+    where = seller_country.wanted(state.get("criteria"))
+    pages = list(state.get("pages", []))
     urls = list(state.get("urls", []))
-    follow = [] if limited else _listing_links(results, set(urls) | {p["url"] for p in pages}, m.max_followed)
+    titles = {h["url"]: h.get("title", "") for h in state.get("hits", [])}
+    known = set(urls) | {p["url"] for p in pages}
+
+    downloads = _Downloads(titles, m)
+    downloads.add(todo)
+    links = _Downloads({}, m, label="product links")  # followed links: never followed again
+    follow: list[str] = []
+    listing_pages = 0
+
+    def on_listing(page: dict) -> None:
+        nonlocal listing_pages
+        if page["url"] in follow:  # one level only: a listing reached through a link isn't followed
+            return
+        listing_pages += 1
+        room = m.max_followed - len(follow)
+        fresh = [u for u in (page.get("links") or {}).get("products", []) if u not in known and u not in follow]
+        fresh = fresh[: min(settings.listing_links_per_page, max(room, 0))]
+        if fresh:
+            follow.extend(fresh)
+            links.add(fresh)
+
+    new_pages, followed = [], []
+
+    def arriving():
+        """Pages from earlier attempts first (already here), then each new page as it downloads, then each
+        followed product link as it downloads. Failed downloads are kept but not read."""
+        for p in pages:
+            if p["ok"]:
+                yield p
+        for p in downloads:
+            new_pages.append(p)
+            if p["ok"]:
+                yield p
+        for p in links:
+            followed.append(p)
+            if p["ok"]:
+                yield p
+
+    expected = lambda: sum(1 for p in pages if p["ok"]) + downloads.added + links.added
+    try:
+        results, counts, last_error, limited = _extract_pages(
+            device_key, arriving(), country=where, page_chars=m.page_chars, total=expected, on_listing=on_listing)
+    finally:
+        downloads.close()
+        links.close()
+
+    if todo:
+        ok = sum(1 for p in new_pages if p["ok"])
+        emit("extract", "running", f"Fetched {ok} of {len(todo)} pages ({len(todo) - ok} unreachable)")
     if follow:
-        emit("extract", "running", f"Following {len(follow)} product links from {counts['listing']} listing pages")
-        titles = {u: "" for u in follow}
-        followed = _fetch(follow, titles, label="product links")
-        pages += followed
-        urls += follow
-        more, more_counts, _, limited = _extract_pages(device_key, [p for p in followed if p["ok"]],
-                                                       label="linked page", country=where, page_chars=m.page_chars)
-        results += more
-        counts.update(more_counts)
+        emit("extract", "running", f"Followed {len(follow)} product links from {listing_pages} listing pages")
+    pages += new_pages + followed
+    urls += follow
+
+    read = [p for p in pages if p["ok"]]
+    if read and not limited and counts["failed"] == len(read):  # the model never worked: stop instead of looping
+        emit("extract", "failed", f"Extraction failed: {last_error}")
+        return {"products": [], "pages": pages, "urls": urls, "error": f"Extraction failed: {last_error}"}
 
     products = [product for _, kind, product in results if product is not None]
     if products and state.get("search_id"):
@@ -297,6 +419,28 @@ def extract(state: SearchState) -> dict:
     if limited:
         out["llm_limited"] = limited  # stop widening: further attempts could not be read either
     return out
+
+
+def _todo(state: SearchState) -> list[str]:
+    """Up to the mode's max_pages of the found URLs not tried yet."""
+    tried = {p["url"] for p in state.get("pages", [])}
+    return [u for u in state.get("urls", []) if u not in tried][: mode(state).max_pages]
+
+
+def read_pages(state: SearchState) -> dict:
+    """Download the new pages and read each one as soon as it arrives (the graph's step).
+    Same result as fetch_clean followed by extract, without waiting for the slowest download first."""
+    todo = _todo(state)
+    if not todo:
+        emit("extract", "running", "No new pages to download")
+    return _read(state, todo)
+
+
+def extract(state: SearchState) -> dict:
+    """Groq reads each fetched page (cached by URL). Product links on listing pages are then
+    read one level deeper, so a shop's "5MP cameras - 24 items" page turns into products.
+    For pages fetch_clean already downloaded; the graph uses read_pages, which does both at once."""
+    return _read(state, [])
 
 
 def convert_prices(state: SearchState) -> dict:

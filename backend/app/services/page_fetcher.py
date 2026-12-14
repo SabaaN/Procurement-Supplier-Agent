@@ -5,6 +5,7 @@ so one bad site can't break a search.
 """
 import logging
 import threading
+import time
 from dataclasses import dataclass, field
 from functools import lru_cache
 from urllib.parse import urlsplit
@@ -140,13 +141,34 @@ def _robots_allowed(url: str, client: httpx.Client) -> bool:
     return True if parser is None else parser.can_fetch(settings.user_agent, url)
 
 
-def fetch_page(url: str, client: httpx.Client | None = None) -> FetchResult:
+# Marketplaces are never put on the slow-site list: too many sellers to skip for a day.
+NEVER_SLOW = ("alibaba.com", "aliexpress.com", "made-in-china.com", "1688.com", "daraz.pk", "amazon.",
+              "ebay.", "indiamart.com", "olx.com.pk", "globalsources.com", "dhgate.com")
+
+TIMEOUT = "timeout"  # the one error that counts a site as slow (see cache.slow_sites)
+
+
+def host(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower().removeprefix("www.")
+
+
+def can_be_slow_listed(url: str) -> bool:
+    h = host(url)
+    return bool(h) and not any(m in h for m in NEVER_SLOW)
+
+
+def fetch_page(url: str, client: httpx.Client | None = None, max_seconds: float | None = None) -> FetchResult:
+    """max_seconds: the whole download, start to finish. httpx's own timeout covers each wait separately, so a
+    site that sends its page slowly in small pieces would otherwise never time out."""
     client = client or _get_client()
+    started = time.monotonic()
     try:
         if settings.respect_robots and not _robots_allowed(url, client):
             return FetchResult(url, False, error="blocked by robots.txt")
 
-        with client.stream("GET", url) as resp:
+        # each wait (connect, each chunk) is also no longer than the whole page may take
+        wait = {} if max_seconds is None else {"timeout": max(0.5, min(settings.fetch_timeout, max_seconds))}
+        with client.stream("GET", url, **wait) as resp:
             if resp.status_code != 200:
                 return FetchResult(url, False, error=f"HTTP {resp.status_code}")
             ctype = resp.headers.get("content-type", "").lower()
@@ -159,6 +181,8 @@ def fetch_page(url: str, client: httpx.Client | None = None) -> FetchResult:
                 raw.extend(chunk)
                 if len(raw) >= settings.max_page_bytes:
                     break
+                if max_seconds is not None and time.monotonic() - started > max_seconds:
+                    return FetchResult(url, False, error=TIMEOUT)
             encoding = resp.encoding or "utf-8"
 
         html = raw.decode(encoding, errors="replace")
@@ -175,6 +199,6 @@ def fetch_page(url: str, client: httpx.Client | None = None) -> FetchResult:
             links = {}
         return FetchResult(url, True, text=text, links=links)
     except httpx.TimeoutException:
-        return FetchResult(url, False, error="timeout")
+        return FetchResult(url, False, error=TIMEOUT)
     except Exception as e:  # network errors, bad encodings, parser errors...
         return FetchResult(url, False, error=f"{type(e).__name__}: {e}")

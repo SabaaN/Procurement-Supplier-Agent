@@ -78,7 +78,7 @@ def test_the_model_is_not_asked_for_it(device):
 
 
 def test_csv_has_the_column_blank_when_unknown(monkeypatch):
-    def fetch(url, client=None):
+    def fetch(url, client=None, max_seconds=None):
         links = {"shipping": "Delivery: 3-5 working days"} if url.endswith("/0") else {}
         return page_fetcher.FetchResult(url, True, text=PRODUCT_TEXT, links=links)
 

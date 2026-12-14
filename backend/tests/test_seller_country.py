@@ -110,7 +110,7 @@ def test_a_china_only_search(monkeypatch):
     monkeypatch.setattr(web_search, "search_web",
                         lambda q, max_results=None, country=None, depth="basic": (countries.append(country), real_search(q))[1])
 
-    def fetch(url, client=None):
+    def fetch(url, client=None, max_seconds=None):
         chinese = url.endswith("/0") or url.endswith("/2")
         links = {"vendor": CN_ADDRESS} if chinese else {"phones": ["+92 300 1234567"]}
         return page_fetcher.FetchResult(url, True, text=PRODUCT_TEXT, links=links)
@@ -126,7 +126,7 @@ def test_a_china_only_search(monkeypatch):
 
 
 def test_no_seller_in_the_country_means_no_foreign_closest_matches(monkeypatch):
-    monkeypatch.setattr(page_fetcher, "fetch_page", lambda url, client=None: page_fetcher.FetchResult(
+    monkeypatch.setattr(page_fetcher, "fetch_page", lambda url, client=None, max_seconds=None: page_fetcher.FetchResult(
         url, True, text=PRODUCT_TEXT, links={"phones": ["+92 300 1234567"]}))
     client = TestClient(app)
     sid = client.post("/api/searches", json={"device_type": "camera",

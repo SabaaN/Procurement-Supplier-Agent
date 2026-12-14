@@ -139,7 +139,7 @@ def test_the_model_is_not_asked_for_it(device):
 # ---- through the pipeline ----
 
 def test_results_and_csv_have_the_vendor(monkeypatch):
-    def fetch(url, client=None):
+    def fetch(url, client=None, max_seconds=None):
         links = ({"vendor": [{"country": "China", "city": "Shenzhen", "source": "address"}], "phones": ["+86 755 1"]}
                  if url.endswith("/0") else {})
         return page_fetcher.FetchResult(url, True, text=PRODUCT_TEXT, links=links)

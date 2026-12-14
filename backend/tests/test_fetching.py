@@ -123,7 +123,7 @@ def test_cache_roundtrip_and_expiry():
 def test_fetch_clean_uses_cache_and_skips_pages_already_tried(monkeypatch):
     calls = []
 
-    def fake_fetch(url, client=None):
+    def fake_fetch(url, client=None, max_seconds=None):
         calls.append(url)
         return FetchResult(url, True, text="x" * 300)
 
@@ -156,7 +156,7 @@ def test_fetch_clean_caps_pages_per_attempt(monkeypatch):
 def test_failed_pages_are_cached_but_timeouts_are_not(monkeypatch):
     calls = []
 
-    def fake_fetch(url, client=None):
+    def fake_fetch(url, client=None, max_seconds=None):
         calls.append(url)
         error = "timeout" if "slow" in url else "HTTP 403"
         return FetchResult(url, False, error=error)

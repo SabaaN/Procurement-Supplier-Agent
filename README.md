@@ -36,6 +36,8 @@ The buyer picks one on the form; Quick is the default (`DEFAULT_SEARCH_MODE`).
 | Pages read per attempt | up to 8, no followed links | up to 12, plus 12 followed product links |
 | Page text sent to the model | 6,000 characters | 10,000 characters |
 | Products shown (at least) | 5 | 7 |
+| Time limit per page download | 5 seconds | 8 seconds |
+| Time limit for all of an attempt's downloads | 12 seconds | 20 seconds |
 
 Quick's limits are set with `QUICK_MIN_RESULTS`, `QUICK_MAX_ATTEMPTS`, `QUICK_MAX_ATTEMPTS_FOR_MIN`, `QUICK_QUERIES`,
 `QUICK_MAX_PAGES`, `QUICK_MAX_FOLLOWED`, `QUICK_PAGE_CHARS` and `QUICK_SEARCH_DEPTH`. Detailed uses the settings
@@ -154,6 +156,17 @@ On Groq's free tier, each model may use 8,000 tokens a minute, and reading one p
 - **Searches and downloads**: the planned queries run on Tavily at the same time. Pages download
   10 at a time (`FETCH_WORKERS`), a site gets 8 seconds to answer (`FETCH_TIMEOUT`) and robots.txt
   gets 4 seconds.
+- **Reading while downloading**: each page goes to the model as soon as it has downloaded, instead of
+  after the whole attempt's downloads. When a page turns out to be a shop listing, its product links start
+  downloading at once and are read as they arrive, while the other pages are still being read
+  (`read_pages` in `app/graph/nodes.py`).
+- **Slow websites**: each page has a time limit from start to finish (`QUICK_PAGE_SECONDS` 5,
+  `DETAILED_PAGE_SECONDS` 8), so a site that sends its page slowly can't hold up a search. Pages still
+  downloading when the attempt's time limit runs out (`QUICK_STEP_SECONDS` 12, `DETAILED_STEP_SECONDS` 20)
+  are skipped for that attempt. A site that times out twice (`SLOW_SITE_FAILURES`) is skipped for 24 hours
+  (`SLOW_SITE_HOURS`); a site that answers is taken off the list, and big marketplaces (Alibaba, Daraz,
+  Made-in-China...) are never listed. Set a time limit to `0`, or `SLOW_SITE_FAILURES=0`, to turn it off.
+  `debug_search.py` lists the sites that timed out.
 
 ### Saving model calls
 

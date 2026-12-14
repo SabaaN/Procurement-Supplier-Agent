@@ -84,7 +84,7 @@ LINKS = {
 
 @pytest.fixture
 def api(monkeypatch):
-    def fake_fetch(url, client=None):
+    def fake_fetch(url, client=None, max_seconds=None):
         return page_fetcher.FetchResult(url, True, text=PRODUCT_TEXT, links=LINKS)
 
     monkeypatch.setattr(page_fetcher, "fetch_page", fake_fetch)

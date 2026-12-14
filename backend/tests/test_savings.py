@@ -90,14 +90,15 @@ def test_listings_are_followed_and_obvious_pages_skipped_without_model_calls(mon
     fetched = {u: {"url": u, "ok": True, "title": "", "text": "Diffuse photoelectric sensor. Rs 3,000.",
                    "links": {"prices": {"shown": ["Rs 3,000"], "data": [], "count": 1, "products": 1}}}
                for u in links}
-    monkeypatch.setattr(nodes, "_fetch", lambda urls, titles, label="pages": [fetched[u] for u in urls])
+    monkeypatch.setattr(nodes, "_fetch", lambda urls, titles, label="pages", m=None: [fetched[u] for u in urls])
     events = []
     monkeypatch.setattr(nodes, "emit", lambda *a, **k: events.append(a))
 
     state = {"device_type": "photoelectric", "urls": [], "pages": [
         listing, page(url="https://shop.test/blog/how-sensors-work", text="photoelectric sensors explained")]}
     out = nodes.extract(state)
-    assert calls == links[: settings.listing_links_per_page]  # only the product pages reached the model
+    # only the product pages reached the model (in the order they finished downloading)
+    assert sorted(calls) == sorted(links[: settings.listing_links_per_page])
     assert len(out["products"]) == settings.listing_links_per_page
     assert "1 skipped without a model call" in events[-1][2] and "1 listing pages" in events[-1][2]
 

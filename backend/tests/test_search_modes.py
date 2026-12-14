@@ -14,7 +14,7 @@ DETAILED = {"search_mode": "detailed"}
 def run(state: dict) -> dict:
     """The device subgraph as a plain loop (as in test_nodes)."""
     while True:
-        for step in (nodes.plan_queries, nodes.search, nodes.fetch_clean, nodes.extract,
+        for step in (nodes.plan_queries, nodes.search, nodes.read_pages,
                      nodes.convert_prices, nodes.filter_products):
             state = {**state, **step(state)}
         if nodes.route_after_filter(state) == "score":

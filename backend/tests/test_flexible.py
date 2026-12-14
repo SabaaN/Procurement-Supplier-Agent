@@ -146,7 +146,7 @@ def test_listing_pages_are_followed_one_level(monkeypatch):
     listing = "https://shop.test/cameras/"
     links = {"products": [f"https://shop.test/product/cam-{i}/" for i in range(10)]}
 
-    def fetch(url, client=None):
+    def fetch(url, client=None, max_seconds=None):
         return page_fetcher.FetchResult(url, True, text=PRODUCT_TEXT, links=links if url == listing else {})
 
     def page(device_key, url, title, text):

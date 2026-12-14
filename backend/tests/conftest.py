@@ -1,4 +1,6 @@
 """Shared fixtures. Every test runs with Groq, Tavily, page fetching and extraction faked, and a temp cache DB."""
+import dataclasses
+
 import pytest
 from app import config
 from app.devices import get_device
@@ -18,6 +20,10 @@ def fake_services(monkeypatch, tmp_path):
     # searches that name no mode run as Detailed, the full pipeline these tests were written for
     # (test_search_modes checks Quick)
     monkeypatch.setattr(config, "DEFAULT_MODE", "detailed")
+    # these tests were written for minimums of 3 (Quick) and 5 (Detailed); the real defaults are 5 and 7,
+    # checked in test_search_modes.test_defaults
+    monkeypatch.setitem(config.MODES, "quick", dataclasses.replace(config.QUICK, min_results=3, max_attempts_for_min=1))
+    monkeypatch.setitem(config.MODES, "detailed", dataclasses.replace(config.DETAILED, min_results=5))
     def fake_plan(device_key, criteria, attempt, previous=()):
         # 1 query on the first attempt, 2 on later ones (broader)
         n = 1 if attempt == 1 else 2

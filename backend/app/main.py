@@ -152,6 +152,12 @@ def history():
              "specs": spec_summary(s.get("device_type"), s.get("criteria"))} for s in store.list_searches()]
 
 
+@app.delete("/api/searches")
+def clear_history():
+    """Clear past searches and their search-specific data."""
+    return {"deleted": store.clear_searches()}
+
+
 @app.get("/api/searches/{search_id}")
 def get_search(search_id: str):
     return _search_or_404(search_id)

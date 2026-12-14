@@ -28,9 +28,10 @@ def start(raw: dict) -> dict:
 
 def test_defaults():
     q, d = config.QUICK, config.DETAILED
-    assert (q.min_results, q.max_attempts, q.max_queries, q.max_pages, q.max_followed, q.page_chars) == (3, 1, 3, 8, 0, 6000)
+    assert (q.min_results, q.max_attempts, q.max_queries, q.max_pages, q.max_followed, q.page_chars) == (5, 1, 3, 8, 0, 6000)
+    assert q.max_attempts_for_min == 2
     assert q.use_saved and q.search_depth == "basic"
-    assert (d.min_results, d.max_attempts, d.max_attempts_for_min) == (5, 3, 5)
+    assert (d.min_results, d.max_attempts, d.max_attempts_for_min) == (7, 3, 5)
     assert (d.min_queries, d.max_queries, d.max_pages, d.max_followed, d.page_chars) == (3, 5, 12, 12, 10000)
     assert not d.use_saved and d.search_depth == "basic"
     assert config.PAGE_TEXT_LIMIT >= d.page_chars  # downloads keep enough text for Detailed
@@ -38,9 +39,21 @@ def test_defaults():
 
 def test_the_buyer_picks_the_mode(monkeypatch):
     monkeypatch.setattr(config, "DEFAULT_MODE", "quick")
-    assert config.search_mode(None) is config.QUICK and config.search_mode({}) is config.QUICK
-    assert config.search_mode(DETAILED) is config.DETAILED and config.search_mode(QUICK) is config.QUICK
-    assert config.search_mode({"search_mode": "nonsense"}) is config.QUICK
+    name = lambda c: config.search_mode(c).name
+    assert name(None) == name({}) == "quick"
+    assert name(DETAILED) == "detailed" and name(QUICK) == "quick"
+    assert name({"search_mode": "nonsense"}) == "quick"
+
+
+def test_real_minimums_quick_five_detailed_seven(monkeypatch):
+    """With the real defaults (the other tests use 3 and 5), Quick shows 5 products and Detailed 7."""
+    monkeypatch.setitem(config.MODES, "quick", config.QUICK)
+    monkeypatch.setitem(config.MODES, "detailed", config.DETAILED)
+    quick = run(start({**QUICK, "budget_max": 9000}))  # only one stub product fits the budget
+    assert len(quick["candidates"]) == 5 and quick["attempts"] <= 2
+    detailed = run(start({**DETAILED, "budget_max": 9000}))
+    assert len(detailed["candidates"]) == 7 and detailed["attempts"] <= 5
+    assert sum(not p.get("near_miss") for p in detailed["candidates"]) == 1  # the rest are closest matches
 
 
 def test_detailed_always_searches_fresh():

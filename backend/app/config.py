@@ -17,7 +17,7 @@ class Settings:
     groq_model_small: str = os.getenv("GROQ_MODEL_SMALL", "openai/gpt-oss-20b")
     max_queries: int = int(os.getenv("MAX_QUERIES", "5"))  # web searches per attempt (1 Tavily credit each)
     min_queries: int = int(os.getenv("MIN_QUERIES", "3"))  # fewer from the model are topped up from templates
-    min_results: int = int(os.getenv("MIN_RESULTS", "5"))  # products every search should show
+    min_results: int = int(os.getenv("MIN_RESULTS", "7"))  # products every search should show
     max_attempts: int = int(os.getenv("MAX_ATTEMPTS", "3"))  # attempts that try for full matches
     # extra, broader attempts allowed only while fewer than MIN_RESULTS products can be shown at all
     max_attempts_for_min: int = int(os.getenv("MAX_ATTEMPTS_FOR_MIN", "5"))
@@ -115,9 +115,9 @@ class SearchMode:
 # Quick: one attempt, fewer pages, saved products first. For a fast price check or a common product.
 QUICK = SearchMode(
     name="quick",
-    min_results=_env_int("QUICK_MIN_RESULTS", 3),
+    min_results=_env_int("QUICK_MIN_RESULTS", 5),
     max_attempts=_env_int("QUICK_MAX_ATTEMPTS", 1),
-    max_attempts_for_min=_env_int("QUICK_MAX_ATTEMPTS_FOR_MIN", 1),
+    max_attempts_for_min=_env_int("QUICK_MAX_ATTEMPTS_FOR_MIN", 2),
     min_queries=_env_int("QUICK_QUERIES", 3),
     max_queries=_env_int("QUICK_QUERIES", 3),
     max_pages=_env_int("QUICK_MAX_PAGES", 8),

@@ -18,7 +18,7 @@ def _state(full=0, dropped=0, attempts=3, **extra):
 
 
 def test_defaults():
-    assert (settings.min_results, settings.max_attempts, settings.max_attempts_for_min) == (5, 3, 5)
+    assert (settings.min_results, settings.max_attempts, settings.max_attempts_for_min) == (7, 3, 5)
     assert (settings.min_queries, settings.max_queries) == (3, 5)
 
 

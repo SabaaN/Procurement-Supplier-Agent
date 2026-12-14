@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { formatDuration } from '../duration'
 import { useSearchHistory } from '../hooks/useSearchHistory'
 import './HistoryPanel.css'
@@ -15,7 +15,21 @@ function when(value) {
 }
 
 export default function HistoryPanel({ open, onClose, onPick, currentId }) {
-  const { items, loading, error } = useSearchHistory(open)
+  const { items, loading, error, clearSearches } = useSearchHistory(open)
+  const [clearing, setClearing] = useState(false)
+  const [clearError, setClearError] = useState(null)
+
+  async function handleClear() {
+    setClearing(true)
+    setClearError(null)
+    try {
+      await clearSearches()
+    } catch (e) {
+      setClearError(e.message)
+    } finally {
+      setClearing(false)
+    }
+  }
 
   // Esc closes the panel
   useEffect(() => {
@@ -33,9 +47,14 @@ export default function HistoryPanel({ open, onClose, onPick, currentId }) {
       <aside className="drawer" role="dialog" aria-label="Search history">
         <div className="drawer__head">
           <h2>Past searches</h2>
-          <button type="button" className="btn" onClick={onClose}>
-            Close
-          </button>
+          <div className="drawer__actions">
+            {items.length > 0 && (
+              <button type="button" className="btn" onClick={handleClear} disabled={clearing || loading}>
+                {clearing ? 'Clearing…' : 'Clear searches'}
+              </button>
+            )}
+            <button type="button" className="btn" onClick={onClose}>Close</button>
+          </div>
         </div>
 
         {loading && <p className="muted">Loading…</p>}
@@ -44,6 +63,7 @@ export default function HistoryPanel({ open, onClose, onPick, currentId }) {
             {error}
           </p>
         )}
+        {clearError && <p className="banner banner--error" role="alert">{clearError}</p>}
         {!loading && !error && items.length === 0 && <p className="muted">No searches yet.</p>}
 
         <ul className="history">

@@ -23,13 +23,13 @@ const SEARCH_MODES = [
   {
     key: 'quick',
     label: 'Quick',
-    help: 'Quick: checks products from recent searches first, then one short web search. At least 3 products.',
+    help: 'Quick: checks products from recent searches first, then one short web search (a second only if needed). At least 5 products.',
     time: 'Quick searches are often instant when recent results match, otherwise under a minute or two.',
   },
   {
     key: 'detailed',
     label: 'Detailed',
-    help: 'Detailed: a fresh web search for current prices, reading more pages and more of each page, and searching again until at least 5 products are found. Slower, and uses more tokens.',
+    help: 'Detailed: a fresh web search for current prices, reading more pages and more of each page, and searching again until at least 7 products are found. Slower, and uses more tokens.',
     time: 'A detailed search usually takes a few minutes.',
   },
 ]

@@ -119,6 +119,19 @@ def list_searches(limit: int = 50) -> list[dict]:
     return [_search_dict(r) for r in rows]
 
 
+def clear_searches() -> int:
+    """Remove saved searches and their results and progress events. Returns the number removed."""
+    with _connect() as conn:
+        ids = [row[0] for row in conn.execute("SELECT id FROM searches")]
+        if not ids:
+            return 0
+        placeholders = ",".join("?" for _ in ids)
+        conn.execute(f"DELETE FROM products WHERE search_id IN ({placeholders})", ids)
+        conn.execute(f"DELETE FROM search_events WHERE search_id IN ({placeholders})", ids)
+        cur = conn.execute("DELETE FROM searches")
+        return cur.rowcount
+
+
 def fail_interrupted() -> int:
     """Mark searches left queued/running by a crash or restart as failed. Returns how many."""
     with _connect() as conn:

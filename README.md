@@ -31,11 +31,11 @@ The buyer picks one on the form; Quick is the default (`DEFAULT_SEARCH_MODE`).
 | | Quick | Detailed |
 |---|---|---|
 | Saved products (last 7 days) | checked first; often instant | skipped: always a fresh web search |
-| Attempts | 1 | up to 3, plus 2 more if needed to show 5 products |
+| Attempts | 1, plus 1 more if needed to show 5 products | up to 3, plus 2 more if needed to show 7 products |
 | Web searches per attempt | 3 | 3 to 5 |
 | Pages read per attempt | up to 8, no followed links | up to 12, plus 12 followed product links |
 | Page text sent to the model | 6,000 characters | 10,000 characters |
-| Products shown (at least) | 3 | 5 |
+| Products shown (at least) | 5 | 7 |
 
 Quick's limits are set with `QUICK_MIN_RESULTS`, `QUICK_MAX_ATTEMPTS`, `QUICK_MAX_ATTEMPTS_FOR_MIN`, `QUICK_QUERIES`,
 `QUICK_MAX_PAGES`, `QUICK_MAX_FOLLOWED`, `QUICK_PAGE_CHARS` and `QUICK_SEARCH_DEPTH`. Detailed uses the settings
@@ -57,7 +57,7 @@ These apply to Detailed search.
 | `BUDGET_TOLERANCE` | `0.15` | With **Flexible budget** ticked, products up to 15% over the maximum are kept, flagged. |
 | `CHEAP_RATIO` | `0.5` | Products cheaper than the minimum are kept; below half of it they are flagged "unusually cheap". |
 | `CLOSEST_MATCHES` | `5` | When nothing matches fully, this many closest products are shown, each saying what it misses. `0` turns this off. |
-| `MIN_RESULTS` | `5` | Every search shows at least this many products: full matches first, then the closest ones (each saying what it misses). |
+| `MIN_RESULTS` | `7` | Every search shows at least this many products: full matches first, then the closest ones (each saying what it misses). |
 | `MAX_ATTEMPTS` | `3` | Attempts that look for `MIN_RESULTS` full matches. |
 | `MAX_ATTEMPTS_FOR_MIN` | `5` | Extra, broader attempts allowed only while fewer than `MIN_RESULTS` products can be shown at all. |
 | `MIN_QUERIES` / `MAX_QUERIES` | `3` / `5` | Web searches per attempt. Fewer from the model are topped up from templates. Each is 1 Tavily credit. |

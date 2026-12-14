@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getSearches } from '../api'
+import { clearSearches as clearSearchesRequest, getSearches } from '../api'
 
 /** Loads the list of past searches every time the panel is opened. */
 export function useSearchHistory(open) {
@@ -20,5 +20,10 @@ export function useSearchHistory(open) {
     }
   }, [open])
 
-  return state
+  async function clearSearches() {
+    await clearSearchesRequest()
+    setState((s) => ({ ...s, items: [], error: null }))
+  }
+
+  return { ...state, clearSearches }
 }

@@ -184,7 +184,7 @@ def test_queries_say_photoelectric_sensor():
             "min_sensing_range": {"value": 2000, "required": False, "flexible": True}}
     items = query_planner.spec_items(PE, crit)
     qs = query_planner.fallback_queries(PE, items, 1, crit)
-    assert qs[0] == "photoelectric sensor through-beam price in Pakistan"
+    assert qs[0] == "photoelectric sensor through-beam price"
     assert all("2000" not in q for q in qs)
     prompt = query_planner._prompt(PE, items, crit, 1, [])
     assert "proximity sensors" in prompt and "Sensing distance: about 2000 mm" in prompt

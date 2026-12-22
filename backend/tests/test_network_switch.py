@@ -172,7 +172,7 @@ def test_queries_say_switch_with_ports_and_poe():
             "min_poe_ports": {"value": 16, "required": True}}
     items = query_planner.spec_items(SWITCH, crit)
     qs = query_planner.fallback_queries(SWITCH, items, 1, crit)
-    assert qs[0] == "network switch 16 port 16 PoE price in Pakistan"
+    assert qs[0] == "network switch 16 port 16 PoE price"
     assert "routers, Wi-Fi access points" in query_planner._prompt(SWITCH, items, crit, 1, [])
 
 

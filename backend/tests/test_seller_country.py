@@ -79,7 +79,7 @@ def test_china_queries_with_a_pkr_budget():
     qs = query_planner.fallback_queries(ENCODER, items, 1, crit)
     assert all("Pakistan" not in q for q in qs) and any("China" in q for q in qs) and any("Alibaba" in q for q in qs)
     prompt = query_planner._prompt(ENCODER, items, crit, 1, [])
-    assert "Only sellers in China" in prompt and "do not aim the queries at the country of that currency" in prompt
+    assert "Only sellers in China" in prompt and "only so prices can be compared" in prompt
     assert "The buyer is in Pakistan" not in prompt
 
 
@@ -90,10 +90,18 @@ def test_camera_queries_name_china():
     assert qs and all(q.endswith("China supplier") for q in qs)
 
 
-def test_without_a_country_the_currency_still_decides():
-    crit = {"currency": "PKR"}
-    qs = query_planner.fallback_queries(ENCODER, query_planner.spec_items(ENCODER, crit), 1, crit)
-    assert qs[0].endswith("price in Pakistan")
+def test_any_country_never_aims_at_a_country_whatever_the_currency():
+    for device in ("camera", "encoder", "photoelectric", "plc", "qr_scanner", "nvr", "power_supply", "network_switch"):
+        dev = get_device(device)
+        for currency in ("PKR", "AED", "INR", "GBP", "EUR", "USD", "CNY"):
+            crit = {"currency": currency}
+            for attempt in (1, 2, 3):
+                qs = query_planner.fallback_queries(dev, query_planner.spec_items(dev, crit), attempt, crit)
+                qs += query_planner._extra_queries(dev, [], attempt, crit)
+                assert not any(w in q for q in qs for w in ("Pakistan", "Karachi", "Lahore", "UAE", "India", " UK",
+                                                             "Europe", "China")), (device, currency, qs)
+            prompt = query_planner._prompt(dev, [], crit, 1, [])
+            assert "any country" in prompt and "The buyer is in" not in prompt
 
 
 def test_pakistan_queries_are_unchanged():

@@ -4,12 +4,13 @@ from .camera import CAMERA
 from .encoder import ENCODER
 from .photoelectric import PHOTOELECTRIC
 from .plc import PLC
+from .nas import NAS
 from .network_switch import NETWORK_SWITCH
 from .nvr import NVR
 from .power_supply import POWER_SUPPLY
 from .qr_scanner import QR_SCANNER
 
-DEVICES: dict[str, DeviceDefinition] = {d.key: d for d in (CAMERA, ENCODER, PHOTOELECTRIC, PLC, QR_SCANNER, NVR, POWER_SUPPLY, NETWORK_SWITCH)}
+DEVICES: dict[str, DeviceDefinition] = {d.key: d for d in (CAMERA, ENCODER, PHOTOELECTRIC, PLC, QR_SCANNER, NVR, POWER_SUPPLY, NETWORK_SWITCH, NAS)}
 
 # Every device with a brand list gets the same optional "Preferred brand" dropdown (services/brands.py).
 for _device in DEVICES.values():

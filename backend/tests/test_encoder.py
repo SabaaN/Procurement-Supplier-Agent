@@ -153,7 +153,7 @@ def test_queries_say_rotary_encoder_and_steer_away_from_video_encoders():
             "min_ppr": {"value": 1024, "required": False, "flexible": True}}
     items = query_planner.spec_items(ENC, crit)
     qs = query_planner.fallback_queries(ENC, items, 1, crit)
-    assert qs[0] == "industrial rotary encoder 58 mm price in Pakistan"
+    assert qs[0] == "industrial rotary encoder 58 mm price"  # PKR budget, any country: no country in the search
     assert all("1024" not in q for q in qs)  # flexible: left out of the searches
     prompt = query_planner._prompt(ENC, items, crit, 1, [])
     assert "video encoders" in prompt and "Housing diameter: at most 58 mm" in prompt

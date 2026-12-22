@@ -145,6 +145,16 @@ SFP (fibre) ports (minimums), management (this level or more: unmanaged, smart /
 L3), mounting, industrial grade (rated to -20 °C or colder, or sold as industrial), dual power input and ring
 redundancy (ERPS, MRP...). The brand is read and shown but is not a search requirement.
 
+**NAS**: network-attached storage, desktop or rackmount, sold diskless or with drives (Synology, QNAP, Asustor,
+TerraMaster, WD My Cloud, Buffalo, UGREEN, TrueNAS). NVRs and DVRs, DAS and USB enclosures, external hard drives,
+drives sold on their own (WD Red, IronWolf), NAS add-ons (expansion units, rails, RAM, network cards), routers,
+servers and cloud storage are skipped as "wrong kind of product". Specs: drive bays, drives included (the form
+starts on Diskless, Must have: diskless and populated prices can't be compared; choose Any to see both, each
+marked "Diskless" or "Drives included"), installed capacity (raw TB, before RAID; only for NAS with drives), form
+factor, network speed (its fastest port, this speed or faster), network ports, RAM (installed), RAID level (must
+support it), M.2 NVMe slots, PCIe slot, hot-swappable bays, redundant power supply and IP camera channels (its
+surveillance software). The brand is read and shown but is not a search requirement.
+
 Encoder specs: encoder type, resolution (PPR for incremental, single-turn bits for absolute), multi-turn,
 output / interface, shaft type, shaft or bore diameter, housing diameter (a maximum: the space it must fit),
 your supply voltage (kept when it falls inside the encoder's range), max speed and IP rating.
@@ -152,7 +162,9 @@ your supply voltage (kept when it falls inside the encoder's range), max speed a
 To add another device, write a module like `app/devices/encoder.py` (criteria, spec, extraction model,
 normalisation, checks, form fields) and register it in `app/devices/__init__.py`. Its checks use the
 comparisons in `app/devices/compare.py`; the search, filter, ranking, form, results and CSV pick it up
-automatically. No frontend change is needed.
+automatically. No frontend change is needed. A form field can start on a value with `default` and
+`default_level` (e.g. NAS: Drives included = Diskless, Must have), and a product can carry short `badges` shown
+next to its title.
 
 ### Speed
 
@@ -244,3 +256,16 @@ Then (`app/services/seller_country.py`):
 
 The CSV's **Seller in Pakistan** column lists the Pakistani evidence found for each product; the **Vendor**
 column shows every seller's country.
+
+With **Any country**, no search names a country, city or local marketplace, whatever the budget currency: the
+currency only lets prices be compared.
+
+### Preferred brand
+
+With a preferred brand chosen, the agent writes the brand's searches itself, plainly ("Cognex 5 MP camera"),
+with no price words and no country unless a seller country is chosen, and runs them first so their pages are
+read first. Quick search has one (`QUICK_BRAND_QUERIES`), Detailed two (`DETAILED_BRAND_QUERIES`); with any
+seller country accepted, Detailed's second one searches only the maker's own website (e.g. cognex.com; the list
+is `MAKER_SITES` in `app/services/brands.py`). The other searches name no brand, so other brands still turn up.
+Products of the preferred brand come first within each group of results, and the brand counts as one of the
+buyer's preferences in the match score.

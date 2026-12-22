@@ -113,6 +113,7 @@ class SearchMode:
     page_chars: int  # page text sent to the model
     use_saved: bool  # check products from recent searches first (often instant, no tokens)
     search_depth: str  # Tavily: "basic" (1 credit) or "advanced" (2 credits, more relevant results)
+    brand_queries: int  # searches that name the preferred brand, when one is chosen (the others name none)
     page_seconds: float  # one page download, start to finish (redirects and slow sites included)
     step_seconds: float  # all of an attempt's downloads; pages not done by then are skipped
 
@@ -130,6 +131,7 @@ QUICK = SearchMode(
     page_chars=_env_int("QUICK_PAGE_CHARS", 6000),
     use_saved=True,
     search_depth=os.getenv("QUICK_SEARCH_DEPTH", "basic"),
+    brand_queries=_env_int("QUICK_BRAND_QUERIES", 1),
     page_seconds=float(os.getenv("QUICK_PAGE_SECONDS", "5")),
     step_seconds=float(os.getenv("QUICK_STEP_SECONDS", "12")),
 )
@@ -148,6 +150,7 @@ DETAILED = SearchMode(
     page_chars=_env_int("DETAILED_PAGE_CHARS", 10000),
     use_saved=False,
     search_depth=os.getenv("DETAILED_SEARCH_DEPTH", "basic"),
+    brand_queries=_env_int("DETAILED_BRAND_QUERIES", 2),
     page_seconds=float(os.getenv("DETAILED_PAGE_SECONDS", "8")),
     step_seconds=float(os.getenv("DETAILED_STEP_SECONDS", "20")),
 )

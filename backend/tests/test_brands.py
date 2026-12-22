@@ -9,9 +9,10 @@ from app.devices import DEVICES, get_device
 from app.devices.camera import CameraCriteria
 from app.graph import nodes
 from app.main import app
-from app.services import brands, query_planner
+from app.services import brands, query_planner, web_search
 
 real_plan = query_planner.plan  # captured before the autouse fakes replace it
+real_search_web = web_search.search_web  # the real one, for the site: test
 
 
 # ---- the dropdown ----
@@ -75,21 +76,67 @@ def test_no_brand_changes_nothing():
 def test_the_planner_applies_it(monkeypatch):
     monkeypatch.setattr(query_planner, "_llm_queries", lambda *a: ["16 port PoE switch", "PoE switch 16 port price"])
     monkeypatch.setattr(query_planner.settings.__class__, "groq_api_key", property(lambda s: "test"))
-    queries, source = real_plan("network_switch", {"preferred_brand": "TP-Link"}, 1)
-    # a third query is added to reach MIN_QUERIES; exactly one names the brand
-    assert source == "llm" and queries[:2] == ["16 port PoE switch", "PoE switch 16 port price"]
-    assert len(queries) == 3 and sum("TP-Link" in q for q in queries) == 1
+    queries, source = real_plan("network_switch", {"preferred_brand": "TP-Link", "search_mode": "quick"}, 1)
+    # Quick: one brand search first, then the model's brand-free ones
+    assert source == "llm" and queries == ["TP-Link network switch", "16 port PoE switch", "PoE switch 16 port price"]
+    queries, _ = real_plan("network_switch", {"preferred_brand": "TP-Link", "search_mode": "detailed"}, 1)
+    # Detailed: two, one of them on the maker's website
+    assert queries[:2] == ["TP-Link network switch", "site:tp-link.com TP-Link network switch"]
+    assert not any("TP-Link" in q for q in queries[2:])
 
 
 def test_the_fallback_applies_it_too(monkeypatch):
     monkeypatch.setattr(query_planner, "_llm_queries", lambda *a: (_ for _ in ()).throw(RuntimeError("no Groq")))
-    queries, source = real_plan("nvr", {"preferred_brand": "Dahua", "currency": "PKR"}, 1)
+    queries, source = real_plan("nvr", {"preferred_brand": "Dahua", "currency": "PKR", "search_mode": "quick"}, 1)
     assert source.startswith("fallback") and sum(brands.names_brand(q, "Dahua") for q in queries) == 1
 
 
-def test_the_prompt_asks_for_one_brand_query():
+def test_the_prompt_leaves_brands_out_of_the_models_queries():
     prompt = query_planner._prompt(get_device("nvr"), [], {"preferred_brand": "Dahua"}, 1, [])
-    assert "prefers Dahua" in prompt and "exactly one query" in prompt
+    assert "prefers Dahua" in prompt and "added separately" in prompt
+
+
+def test_brand_searches_are_plain_and_never_aimed_at_a_country():
+    camera = get_device("camera")
+    crit = {"preferred_brand": "Cognex", "currency": "PKR", "search_mode": "detailed",
+            "min_megapixels": {"value": 5, "required": True}}
+    qs = query_planner.brand_queries(camera, query_planner.spec_items(camera, crit), 1, crit)
+    assert qs == ["Cognex 5 MP camera", "site:cognex.com Cognex 5 MP camera"]
+
+
+def test_with_a_seller_country_brand_searches_name_it_and_skip_the_makers_site():
+    camera = get_device("camera")
+    crit = {"preferred_brand": "Cognex", "seller_country": "Pakistan", "search_mode": "detailed"}
+    qs = query_planner.brand_queries(camera, [], 1, crit)
+    assert len(qs) == 2 and all("Pakistan" in q for q in qs) and not any(q.startswith("site:") for q in qs)
+
+
+def test_a_brand_without_a_known_website_gets_two_plain_searches():
+    qr = get_device("qr_scanner")
+    qs = query_planner.brand_queries(qr, [], 1, {"preferred_brand": "Netum", "search_mode": "detailed"})
+    assert qs == ["Netum QR code scanner", "Netum QR code scanner price"]
+
+
+def test_every_listed_maker_site_is_a_plain_domain():
+    for brand, site in brands.MAKER_SITES.items():
+        assert "/" not in site and " " not in site and "." in site, brand
+
+
+def test_a_site_search_is_limited_to_that_website(monkeypatch):
+    seen = {}
+
+    class Client:
+        def search(self, **kw):
+            seen.update(kw)
+            return {"results": []}
+
+    monkeypatch.setattr(web_search, "_client", lambda: Client())
+    real_search_web("site:cognex.com Cognex 5 MP camera", country="pakistan")
+    assert seen["query"] == "Cognex 5 MP camera" and seen["include_domains"] == ["cognex.com"]
+    assert "country" not in seen  # the maker's site, wherever it is
+    seen.clear()
+    real_search_web("Cognex 5 MP camera")
+    assert "include_domains" not in seen
 
 
 # ---- ranking: first within each group, never above a better match ----

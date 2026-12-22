@@ -190,7 +190,7 @@ def test_queries_say_nvr_with_counts():
             "min_poe_ports": {"value": 16, "required": True}, "onvif": {"value": True, "required": False}}
     items = query_planner.spec_items(NVR, crit)
     qs = query_planner.fallback_queries(NVR, items, 1, crit)
-    assert qs[0] == "NVR 16 CH 16 PoE price in Pakistan"
+    assert qs[0] == "NVR 16 CH 16 PoE price"
     prompt = query_planner._prompt(NVR, items, crit, 1, [])
     assert "analog DVRs" in prompt and "PoE ports: at least 16" in prompt
 

@@ -25,14 +25,18 @@ def search_web(query: str, max_results: int | None = None, country: str | None =
                depth: str = "basic") -> list[dict]:
     """One Tavily search. Each hit: url, title, snippet, score.
     country (e.g. "pakistan") asks Tavily to prefer results from that country.
-    depth: "basic" costs 1 credit, "advanced" 2 (more relevant results)."""
+    depth: "basic" costs 1 credit, "advanced" 2 (more relevant results).
+    A query starting "site:maker.com " searches only that website (see query_planner.brand_queries)."""
+    site, query = split_site(query)
     kwargs = dict(
         query=query,
         max_results=max_results or settings.results_per_query,
         search_depth="advanced" if depth == "advanced" else "basic",
         exclude_domains=list(settings.skip_domains),
     )
-    if country:
+    if site:
+        kwargs["include_domains"] = [site]
+    elif country:
         kwargs["country"] = country
     try:
         try:
@@ -60,6 +64,14 @@ def search_web(query: str, max_results: int | None = None, country: str | None =
         for r in response.get("results", [])
         if r.get("url") and not is_skipped(r["url"])
     ]
+
+
+def split_site(query: str) -> tuple[str | None, str]:
+    """'site:cognex.com Cognex 5 MP camera' -> ('cognex.com', 'Cognex 5 MP camera')."""
+    first, _, rest = query.strip().partition(" ")
+    if first.lower().startswith("site:") and len(first) > 5 and rest:
+        return first[5:].lower(), rest.strip()
+    return None, query
 
 
 def is_skipped(url: str) -> bool:

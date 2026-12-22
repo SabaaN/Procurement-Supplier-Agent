@@ -26,10 +26,6 @@ SYSTEM = (
     "engine. Use only the specs you are given. Never invent specs, models or prices."
 )
 
-# Where buyers paying in these currencies usually shop, so at least one query finds local sellers.
-LOCAL_MARKET = {"PKR": "Pakistan", "AED": "UAE", "INR": "India", "GBP": "UK", "EUR": "Europe"}
-
-
 # Template queries when the buyer wants sellers in one country only. Every query names the country, so
 # the search finds sellers there whatever currency the buyer uses.
 COUNTRY_QUERIES = {
@@ -47,13 +43,6 @@ COUNTRY_PROMPT = {
              "add 'manufacturer China', 'China supplier' or 'factory price', or name Alibaba, Made-in-China, "
              "Global Sources or Shenzhen). Do not write queries that would find sellers in other countries.",
 }
-
-
-def _market(criteria: dict | None) -> str | None:
-    """Where to look: the seller country the buyer chose, which comes before their currency; otherwise the
-    country of the currency (PKR -> Pakistan)."""
-    criteria = criteria or {}
-    return seller_country.wanted(criteria) or LOCAL_MARKET.get(criteria.get("currency", ""))
 
 
 def spec_items(device, criteria: dict) -> list[dict]:
@@ -94,7 +83,6 @@ def fallback_queries(device, items: list[dict], attempt: int, criteria: dict | N
     """Template queries. Flexible specs are never in them (so nearby values are found too);
     later attempts drop must-have specs one by one to widen the search."""
     name = device.search_term or f"industrial {device.label.lower()}"
-    market = _market(criteria)
     only = seller_country.wanted(criteria)
     required = [i["term"] for i in items if i["level"] == "must" and i["term"]]
     nice = [i["term"] for i in items if i["level"] == "nice" and i["term"]]
@@ -108,15 +96,11 @@ def fallback_queries(device, items: list[dict], attempt: int, criteria: dict | N
         queries = [f"{base} {terms} price" for base in bases]
         if only:  # every query names the country
             queries = [f"{base} {terms} {CAMERA_SUFFIX.get(only, 'price in ' + only)}" for base in bases]
-        elif market:
-            queries[0] = f"machine vision camera {terms} price in {market}"
         return [" ".join(q.split()) for q in queries[: settings.max_queries]]
     if only:
         templates = COUNTRY_QUERIES.get(only, ["{name} {terms} price in " + only, "{name} {terms} supplier " + only])
         return [" ".join(t.format(name=name, terms=terms).split()) for t in templates]
-    queries = [f"{name} {terms} price", f"{name} {terms} buy online"]
-    if market:
-        queries.insert(0, f"{name} {terms} price in {market}")
+    queries = [f"{name} {terms} price", f"{name} {terms} buy online", f"{name} {terms} supplier"]
     return [" ".join(q.split()) for q in queries]
 
 
@@ -125,7 +109,6 @@ def _prompt(device, items: list[dict], criteria: dict, attempt: int, previous) -
         return "\n".join(f"- {i['text']}" for i in items if i["level"] == level) or "- (none)"
 
     lo, hi = criteria.get("budget_min"), criteria.get("budget_max")
-    market = _market(criteria)
     parts = [
         f"Device: {device.label}",
         device.search_hint,
@@ -140,17 +123,17 @@ def _prompt(device, items: list[dict], criteria: dict, attempt: int, previous) -
         parts.append(f"Buyer notes: {criteria['notes']}")
     if criteria.get("preferred_brand"):
         brand = criteria["preferred_brand"]
-        parts.append(f"The buyer prefers {brand}, but other brands are welcome: name {brand} in exactly one query "
-                     f"and keep every other query free of brand names.")
+        parts.append(f"The buyer prefers {brand}, but other brands are welcome. Do not name {brand} or any other "
+                     f"brand in your queries: searches for {brand} are added separately.")
     only = seller_country.wanted(criteria)
     if only:
         parts.append(COUNTRY_PROMPT.get(only, f"Only sellers in {only}: every query must find sellers there."))
-        if criteria.get("currency") and market != LOCAL_MARKET.get(criteria["currency"]):
-            parts.append(f"The budget is in {criteria['currency']} only so prices can be compared: do not aim "
-                         f"the queries at the country of that currency.")
-    elif market:
-        parts.append(f"The buyer is in {market}: make at least one query find shops selling there "
-                     f"(e.g. ending in 'price in {market}').")
+        if criteria.get("currency"):
+            parts.append(f"The budget is in {criteria['currency']} only so prices can be compared: it says "
+                         f"nothing about where to search.")
+    else:
+        parts.append("The buyer accepts sellers in any country: do not aim any query at a country, city or "
+                     "local marketplace (no 'price in <country>'), whatever the budget currency is.")
     if attempt == 1:
         parts.append("Be specific: include the most important required specs in the queries.")
     else:
@@ -208,6 +191,32 @@ def _top_up(queries: list[str], device, items, attempt: int, criteria, previous)
     return _clean(queries + spare, previous, m.max_queries)[: max(want, len(queries))]
 
 
+BRAND_TAIL = {"Pakistan": "price in Pakistan", "China": "China supplier"}
+
+
+def brand_queries(device, items: list[dict], attempt: int, criteria: dict | None) -> list[str]:
+    """Searches for the preferred brand, written the way a person would ('Cognex 5 MP camera'): no price
+    words, and no country unless the buyer chose one. In Detailed search a second one looks only on the
+    maker's own website, when it's known and any seller country is accepted (a maker's site isn't a local
+    seller, so with a seller country it would only be dropped)."""
+    criteria = criteria or {}
+    brand = criteria.get("preferred_brand")
+    n = search_mode(criteria).brand_queries
+    if not brand or n <= 0:
+        return []
+    only = seller_country.wanted(criteria)
+    tail = f" {BRAND_TAIL.get(only, 'price in ' + only)}" if only else ""
+    name = device.search_term or device.label.lower()
+    required = [i["term"] for i in items if i["level"] == "must" and i["term"]]
+    terms = " ".join(required[: max(1, len(required) - (attempt - 1))] if required else [])
+    out = [f"{brand} {terms} {name}{tail}"]
+    site = brands.maker_site(brand)
+    if site and not only:
+        out.append(f"site:{site} {brand} {terms} {name}")
+    out.append(f"{brand} {name} {terms}{tail or ' price'}")  # the same, worded differently
+    return [" ".join(q.split()) for q in out][:n]
+
+
 def plan(device_key: str, criteria: dict, attempt: int, previous=()) -> tuple[list[str], str]:
     """Returns (queries, source) where source is 'llm' or 'fallback: <why>'.
     Between the search mode's min_queries and max_queries, unless every template was already used."""
@@ -224,5 +233,11 @@ def plan(device_key: str, criteria: dict, attempt: int, previous=()) -> tuple[li
         queries = _clean(fallback_queries(device, items, attempt, criteria), previous)
         source = f"fallback: {type(e).__name__}"
     queries = _top_up(queries, device, items, attempt, criteria, previous)
-    # one query names the preferred brand, whatever the model wrote; the others don't
-    return _clean(brands.brand_mix(queries, brand), previous, search_mode(criteria).max_queries), source
+    if not brand:
+        return queries, source
+    # the preferred brand's searches come first (their pages are read first); the rest name no brand, so other
+    # brands still turn up
+    named = _clean(brand_queries(device, items, attempt, criteria), previous)
+    generic = _clean([brands.without_brand(q, brand) for q in queries], [*previous, *named])
+    room = max(1, search_mode(criteria).max_queries - len(named))
+    return named + generic[:room], source

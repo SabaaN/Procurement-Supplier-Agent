@@ -175,7 +175,7 @@ def test_queries_say_plc_without_a_brand():
             "min_digital_inputs": {"value": 14, "required": False, "flexible": True}}
     items = query_planner.spec_items(PLC, crit)
     qs = query_planner.fallback_queries(PLC, items, 1, crit)
-    assert qs[0] == "PLC compact price in Pakistan" and all("14" not in q for q in qs)
+    assert qs[0] == "PLC compact price" and all("14" not in q for q in qs)
     prompt = query_planner._prompt(PLC, items, crit, 1, [])
     assert "from any maker" in prompt and "expansion modules" in prompt
 

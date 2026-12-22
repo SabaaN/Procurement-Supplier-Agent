@@ -397,3 +397,17 @@ a.product__title:hover {
   color: var(--muted);
   font-size: var(--text-sm);
 }
+
+/* short notes from the device, e.g. a NAS sold "Diskless" or with "Drives included" */
+.product__badge {
+  display: inline-block;
+  margin: var(--space-1) 0 0 var(--space-2);
+  vertical-align: 2px;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}

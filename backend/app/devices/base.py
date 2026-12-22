@@ -112,6 +112,7 @@ class ProductBase(BaseModel):
     total_cost: float | None = None  # price_buyer x quantity (excludes shipping and duties)
     score_breakdown: dict[str, float | None] = {}  # preferences / price / confidence, each 0 to 1
     score_detail: dict = {}  # what the score was made of, for the explanation on hover (scoring.py)
+    badges: list[str] = []  # short notes shown next to the title, e.g. NAS 'Diskless'
 
 
 class FieldDef(BaseModel):
@@ -128,6 +129,9 @@ class FieldDef(BaseModel):
     # label; "": nothing, for options that read on their own ("through-beam", "M18"). On a number
     # field, the noun after it ("16" + "PoE"); None there means just the number and unit.
     search_word: str | None = None
+    # What the form starts with (e.g. NAS drives_included: Diskless, Must have). None: empty.
+    default: str | None = None
+    default_level: Literal["must", "flexible", "nice"] | None = None
 
 
 SHARED_FIELDS = [

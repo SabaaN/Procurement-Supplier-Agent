@@ -184,7 +184,7 @@ def test_queries_say_power_supply_with_volts_and_amps():
             "min_current": {"value": 10, "required": True}, "mounting": {"value": "DIN rail", "required": True}}
     items = query_planner.spec_items(PSU, crit)
     qs = query_planner.fallback_queries(PSU, items, 1, crit)
-    assert qs[0] == "industrial power supply 24 V 10 A DIN rail price in Pakistan"
+    assert qs[0] == "industrial power supply 24 V 10 A DIN rail price"
     assert "bench / lab power supplies" in query_planner._prompt(PSU, items, crit, 1, [])
 
 

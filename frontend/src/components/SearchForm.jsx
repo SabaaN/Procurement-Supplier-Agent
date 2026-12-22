@@ -72,7 +72,14 @@ export default function SearchForm({ onStarted }) {
     setFlexibleBudget(false)
     setErrors({})
     getDeviceForm(device)
-      .then((f) => !cancelled && setForm(f))
+      .then((f) => {
+        if (cancelled) return
+        setForm(f)
+        // fields that start on a value, e.g. a NAS's Drives included: Diskless, Must have
+        const start = f.fields.filter((x) => x.default != null)
+        setValues(Object.fromEntries(start.map((x) => [x.name, x.default])))
+        setLevels(Object.fromEntries(start.filter((x) => x.default_level).map((x) => [x.name, x.default_level])))
+      })
       .catch((e) => !cancelled && setMessage(`Could not load the form: ${e.message}`))
     return () => {
       cancelled = true

@@ -189,7 +189,7 @@ def test_fallback_queries_are_shop_style_without_flexible_numbers():
     crit = {"currency": "PKR", "min_megapixels": {"value": 5, "required": True},
             "min_fps": {"value": 30, "required": False, "flexible": True}}
     qs = query_planner.fallback_queries(get_device("camera"), items(crit), 1, crit)
-    assert qs[0] == "machine vision camera 5 MP price in Pakistan"  # machine vision first, local shops
+    assert qs[0] == "machine vision camera 5 MP price"  # machine vision first; any country, so none named
     assert any("digital camera" in q for q in qs)  # then other kinds of camera too
     assert all("30" not in q and "datasheet" not in q for q in qs)
 
@@ -197,7 +197,7 @@ def test_fallback_queries_are_shop_style_without_flexible_numbers():
 def test_prompt_steers_away_from_cctv_and_keeps_flexible_out():
     crit = {"currency": "PKR", "min_fps": {"value": 30, "required": False, "flexible": True}}
     text = query_planner._prompt(get_device("camera"), items(crit), crit, 1, [])
-    assert "CCTV" in text and "price in Pakistan" in text
+    assert "CCTV" in text and "any country" in text and "The buyer is in" not in text
     assert "Flexible specs" in text and "- Frame rate: about 30 fps" in text
 
 

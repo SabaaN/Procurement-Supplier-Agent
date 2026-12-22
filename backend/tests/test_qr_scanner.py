@@ -149,7 +149,7 @@ def test_queries_say_qr_code_scanner():
             "max_resolution_mil": {"value": 5, "required": False, "flexible": True}}
     items = query_planner.spec_items(QR, crit)
     qs = query_planner.fallback_queries(QR, items, 1, crit)
-    assert qs[0] == "QR code scanner handheld price in Pakistan" and all("5 mil" not in q for q in qs)
+    assert qs[0] == "QR code scanner handheld price" and all("5 mil" not in q for q in qs)
     prompt = query_planner._prompt(QR, items, crit, 1, [])
     assert "1D-only laser scanners" in prompt
 
